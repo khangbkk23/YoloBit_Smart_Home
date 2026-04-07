@@ -12,16 +12,13 @@ def get_dataloaders(cfg):
 
     tfms = {
         'train': transforms.Compose([
-            transforms.RandomResizedCrop(img_size, scale=(0.8, 1.0)),
+            transforms.RandomResizedCrop(img_size, scale=(0.9, 1.0)),
             transforms.RandomHorizontalFlip(),
-            transforms.RandomPerspective(distortion_scale=0.3, p=0.4),
-            transforms.RandomRotation(45),
-            transforms.RandomAffine(degrees=30, translate=(0.1, 0.1), scale=(0.9, 1.1), shear=15),
-            transforms.ColorJitter(brightness=0.4, contrast=0.4, saturation=0.4, hue=0.1), 
+            transforms.RandomRotation(15),
+            transforms.ColorJitter(brightness=0.4, contrast=0.3, saturation=0.3, hue=0.05), 
+            transforms.GaussianBlur(kernel_size=(5, 9), sigma=(0.1, 5.)),
             transforms.ToTensor(),
             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
-
-            transforms.RandomErasing(p=0.3, scale=(0.02, 0.15), ratio=(0.3, 3.3), value='random')
         ]),
         'val': transforms.Compose([
             transforms.Resize((img_size, img_size)),

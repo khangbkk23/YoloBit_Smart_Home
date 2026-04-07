@@ -1,0 +1,5 @@
+meidapine
+pyyaml
+torch
+torchvision
+facenet-pytorch

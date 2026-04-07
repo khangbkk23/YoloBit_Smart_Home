@@ -4,12 +4,12 @@ data:
   class:
   - "Khang"
   - "MinhThy"
-  - "MaiThy"
-  max_images_per_class: 3000
-  train_count: 2700
-  val_count: 100
-  test_count: 200
-  img_size: 224
+  # - "MaiThy"
+  max_images_per_class: 500
+  train_count: 150
+  val_count: 30
+  test_count: 75
+  img_size: 160
 
 train:
   batch_size: 32
@@ -27,14 +27,13 @@ train:
   seed: 42
   label_smoothing: 0.1
   fine_tune: true
-  unfreeze_epoch: 5
+  unfreeze_epoch: 3
 
 model:
   architectures:
-    - "efficientnet_b3"
-    - "convnext_tiny"
+    - "facenet"
     - "mobilenet_v3_small"
-    - "custom_cnn"
+    - "efficientnet_b3"
   export_format: "onnx"
   save_dir: "results/saved_checkpoints"
 
