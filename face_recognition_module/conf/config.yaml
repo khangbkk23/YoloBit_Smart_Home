@@ -1,0 +1,40 @@
+data:
+  src_dir: "data"
+  out_dir: "data/processed_images"
+  class:
+  - "Khang"
+  - "MinhThy"
+  - "MaiThy"
+  max_images_per_class: 3000
+  train_count: 2700
+  val_count: 100
+  test_count: 200
+  img_size: 224
+
+train:
+  batch_size: 32
+  num_workers: 4
+  epochs: 40
+  learning_rate: 0.0005
+  weight_decay: 0.0005
+  early_stopping_patience: 8
+  # lr_scheduler_step_size: 5
+  # lr_scheduler_gamma: 0.1
+  lr_scheduler: "cosine"
+  T_max: 40
+  eta_min: 0.000001
+
+  seed: 42
+  label_smoothing: 0.1
+  fine_tune: true
+  unfreeze_epoch: 5
+
+model:
+  architectures:
+    - "efficientnet_b3"
+    - "convnext_tiny"
+    - "mobilenet_v3_small"
+    - "custom_cnn"
+  export_format: "onnx"
+  save_dir: "results/saved_checkpoints"
+
