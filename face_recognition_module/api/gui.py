@@ -15,7 +15,7 @@ cfg = load_config("conf/config.yaml")
 CLASSES = cfg['data']['classes']
 IMG_SIZE = cfg['data']['img_size']
 SAVE_DIR = cfg['model']['save_dir']
-CONFIDENCE_THRESHOLD = 0.6
+CONFIDENCE_THRESHOLD = 0.7
 SMOOTH_ALPHA = 0.7
 
 target_arch = "facenet" if "facenet" in cfg['model']['architectures'] else cfg['model']['architectures'][0]
@@ -37,8 +37,12 @@ data_transforms = transforms.Compose([
                          std=[0.229, 0.224, 0.225])
 ])
 
-prev_probs = None
+def entropy(probs):
+    return -np.sum(probs * np.log(probs + 1e-9))
 
+def margin(probs):
+    sorted_probs = np.sort(probs)[::-1]
+    return sorted_probs[0] - sorted_probs[1]
 def softmax(x):
     e_x = np.exp(x - np.max(x))
     return e_x / e_x.sum(axis=1, keepdims=True)
@@ -48,8 +52,10 @@ def preprocess_crop(face_crop):
     tensor = data_transforms(img).unsqueeze(0)
     return tensor.numpy().astype(np.float32)
 
+prev_probs_dict = {}
+
 def predict_and_draw(image):
-    global prev_probs
+    global prev_probs_dict
 
     if image is None:
         return None
@@ -62,7 +68,6 @@ def predict_and_draw(image):
     MAX_SIZE = 720
     w, h = image.size
     scale = MAX_SIZE / max(w, h)
-
     if scale < 1:
         image = image.resize((int(w * scale), int(h * scale)))
 
@@ -72,11 +77,15 @@ def predict_and_draw(image):
 
     if boxes is None or len(boxes) == 0:
         draw.text((10, 10), "No face detected", fill=(255, 80, 80))
-        prev_probs = None
+        prev_probs_dict.clear()
         return image
+
+    new_prev_probs_dict = {}
 
     for box in boxes:
         x1, y1, x2, y2 = [int(b) for b in box]
+
+        # padding
         pad = 10
         x1p = max(0, x1 - pad)
         y1p = max(0, y1 - pad)
@@ -89,17 +98,30 @@ def predict_and_draw(image):
         outputs = session.run(None, {input_name: input_data})
         probs = softmax(outputs[0])[0]
 
-        if prev_probs is None:
-            smooth_probs = probs
-        else:
-            smooth_probs = SMOOTH_ALPHA * prev_probs + (1 - SMOOTH_ALPHA) * probs
+        face_id = f"{x1}_{y1}_{x2}_{y2}"
 
-        prev_probs = smooth_probs
+        if face_id in prev_probs_dict:
+            smooth_probs = (
+                SMOOTH_ALPHA * prev_probs_dict[face_id]
+                + (1 - SMOOTH_ALPHA) * probs
+            )
+        else:
+            smooth_probs = probs
+
+        new_prev_probs_dict[face_id] = smooth_probs
 
         pred_idx = int(np.argmax(smooth_probs))
         confidence = float(smooth_probs[pred_idx])
 
-        if pred_idx >= len(CLASSES) or confidence < CONFIDENCE_THRESHOLD:
+        ent = entropy(smooth_probs)
+        mar = margin(smooth_probs)
+
+        if (
+            pred_idx >= len(CLASSES)
+            or confidence < CONFIDENCE_THRESHOLD
+            or ent > 0.9
+            or mar < 0.25
+        ):
             pred_class = "Unknown"
             color = (255, 80, 80)
         else:
@@ -126,7 +148,6 @@ def predict_and_draw(image):
         text_h = text_bbox[3] - text_bbox[1]
 
         padding = int(font_size * 0.4)
-
         label_y = y2 + 6
 
         draw.rectangle(
@@ -141,6 +162,7 @@ def predict_and_draw(image):
             font=font,
             align="left"
         )
+    prev_probs_dict = new_prev_probs_dict
 
     return image
 
