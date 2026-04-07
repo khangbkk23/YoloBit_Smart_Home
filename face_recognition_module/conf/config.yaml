@@ -10,6 +10,7 @@ data:
   val_count: 30
   test_count: 75
   img_size: 160
+  val_ratio: 0.15
 
 train:
   batch_size: 32

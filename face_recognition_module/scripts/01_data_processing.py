@@ -28,29 +28,39 @@ def prepare_unknown_from_lfw(cfg):
     out_dir = cfg['data']['out_dir']
     
     if not os.path.exists(lfw_dir):
-        print(f"[WARN] LFW directory not found at {lfw_dir}. Skipping Unknown class.")
+        print(f"LFW directory not found at {lfw_dir}")
         return
 
     train_count = cfg['data']['train_count']
     val_count = cfg['data']['val_count']
     test_count = cfg['data']['test_count']
-    total_needed = train_count + val_count + test_count
-
-    all_images = glob.glob(os.path.join(lfw_dir, "**", "*.jpg"), recursive=True)
-    
-    if len(all_images) < total_needed:
-        print(f"[ERROR] Not enough LFW images. Found {len(all_images)}, need {total_needed}.")
-        return
-
-    print(f"Found {len(all_images)} LFW images")
+    person_folders = [os.path.join(lfw_dir, d) for d in os.listdir(lfw_dir) 
+                      if os.path.isdir(os.path.join(lfw_dir, d))]
     
     random.seed(cfg['train']['seed'])
-    random.shuffle(all_images)
+    random.shuffle(person_folders)
+    def gather_images_by_person(folders, target_count):
+        collected = []
+        used_folders_count = 0
+        for folder in folders:
+            if len(collected) >= target_count:
+                break
+            imgs = glob.glob(os.path.join(folder, "*.jpg"))
+            random.shuffle(imgs) 
+            needed = target_count - len(collected)
+            collected.extend(imgs[:needed])
+            used_folders_count += 1
+            
+        return collected, folders[used_folders_count:]
+    
+    train_imgs, remaining_folders = gather_images_by_person(person_folders, train_count)
+    val_imgs, remaining_folders = gather_images_by_person(remaining_folders, val_count)
+    test_imgs, _ = gather_images_by_person(remaining_folders, test_count)
 
     splits = {
-        "train": all_images[:train_count],
-        "val": all_images[train_count : train_count + val_count],
-        "test": all_images[train_count + val_count : total_needed]
+        "train": train_imgs,
+        "val": val_imgs,
+        "test": test_imgs
     }
 
     for split_name, img_paths in splits.items():
@@ -60,8 +70,6 @@ def prepare_unknown_from_lfw(cfg):
         for i, img_path in enumerate(img_paths):
             new_name = f"img_{i:05d}.jpg"
             shutil.copy2(img_path, os.path.join(split_dir, new_name))
-            
-    print("Unknown class prepared from LFW.")
 
 def main():
     cfg = load_config("conf/config.yaml")

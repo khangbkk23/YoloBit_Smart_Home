@@ -6,9 +6,9 @@ import math
 import mediapipe as mp
 
 def get_video_paths(src_dir, class_name, split):
-    return glob.glob(os.path.join(src_dir, class_name, split, "0_raw_videos", "*.mp4"))
+    return glob.glob(os.path.join(src_dir, class_name, split, "*.mp4"))
 
-def extract_frames(video_paths, out_dir, target_count, img_size=(224, 224)):
+def extract_frames(video_paths, out_dir, target_count, img_size=(160, 160)):
     os.makedirs(out_dir, exist_ok=True)
     if not video_paths:
         return
@@ -88,3 +88,37 @@ def extract_frames(video_paths, out_dir, target_count, img_size=(224, 224)):
             frame_idx += 1
 
         cap.release()
+
+def process_all_data(cfg):
+    src_data = cfg['data']['src_dir']
+    out_data = cfg['data']['out_dir']
+    classes = cfg['data']['classes']
+    
+    size_val = cfg['data'].get('img_size', 160)
+    img_size = (size_val, size_val) 
+    
+    val_ratio = cfg['data'].get('val_ratio', 0.15)
+
+    for cls in classes:
+        if cls == "Unknown":
+            continue
+            
+        train_videos = get_video_paths(src_data, cls, "train")
+        
+        if not train_videos:
+            continue
+
+        if len(train_videos) > 1:
+            random.shuffle(train_videos)
+            n_val = max(1, round(len(train_videos) * val_ratio))
+            val_videos = train_videos[:n_val]
+            train_videos = train_videos[n_val:]
+        else:
+            val_videos = train_videos
+
+        extract_frames(train_videos, os.path.join(out_data, "train", cls), cfg['data']['train_count'], img_size)
+        extract_frames(val_videos, os.path.join(out_data, "val", cls), cfg['data']['val_count'], img_size)
+
+        test_videos = get_video_paths(src_data, cls, "test")
+        if test_videos:
+            extract_frames(test_videos, os.path.join(out_data, "test", cls), cfg['data']['test_count'], img_size)
