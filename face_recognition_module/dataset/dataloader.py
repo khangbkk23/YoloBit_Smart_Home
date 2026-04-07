@@ -34,7 +34,6 @@ def get_dataloaders(cfg):
 
     splits = ['train', 'val', 'test']
     img_ds = {x: datasets.ImageFolder(os.path.join(data_dir, x), tfms[x]) for x in splits}
-    
     classes = img_ds['train'].classes
 
     class_counts = np.bincount(img_ds['train'].targets)
@@ -44,26 +43,18 @@ def get_dataloaders(cfg):
     sampler = WeightedRandomSampler(weights=sample_weights, num_samples=len(sample_weights), replacement=True)
 
     persist_workers = num_workers > 0
-
     loaders = {
-        'train': DataLoader(
-            img_ds['train'], batch_size=batch_size, sampler=sampler, 
-            num_workers=num_workers, drop_last=True, pin_memory=True, 
+        x: DataLoader(
+            img_ds[x], 
+            batch_size=batch_size, 
+            sampler=sampler if x == 'train' else None,
+            shuffle=False if x != 'train' or sampler else True,
+            num_workers=num_workers, 
+            drop_last=(x == 'train'), 
+            pin_memory=True, 
             persistent_workers=persist_workers
-        ),
-        'val': DataLoader(
-            img_ds['val'], batch_size=batch_size, shuffle=False, 
-            num_workers=num_workers, pin_memory=True, 
-            persistent_workers=persist_workers
-        ),
-        'test': DataLoader(
-            img_ds['test'], batch_size=batch_size, shuffle=False, 
-            num_workers=num_workers, pin_memory=True, 
-            persistent_workers=persist_workers
-        )
+        ) for x in splits
     }
 
     sizes = {x: len(img_ds[x]) for x in splits}
-    print(f"Sizes: {sizes}")
-    
     return loaders, sizes, classes

@@ -1,4 +1,4 @@
-meidapine
+mediapipe==0.10.21
 pyyaml
 torch
 torchvision
