@@ -13,6 +13,7 @@ def extract_frames(video_paths, out_dir, target_count, img_size=(160, 160)):
     if not video_paths:
         return
 
+    # Initialize MediaPipe face detection
     mp_face_detection = mp.solutions.face_detection
     face_detection = mp_face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.6)
 
@@ -67,6 +68,7 @@ def extract_frames(video_paths, out_dir, target_count, img_size=(160, 160)):
                     w = int(bboxC.width * iw)
                     h = int(bboxC.height * ih)
 
+                    # Compute padding margins
                     margin_x = int(w * 0.2)
                     margin_y = int(h * 0.2)
                     
@@ -108,6 +110,7 @@ def process_all_data(cfg):
         if not train_videos:
             continue
 
+        # Video-level split mechanism
         if len(train_videos) > 1:
             random.shuffle(train_videos)
             n_val = max(1, round(len(train_videos) * val_ratio))

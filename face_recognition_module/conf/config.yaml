@@ -1,9 +1,10 @@
 data:
   src_dir: "data"
   out_dir: "data/processed_images"
-  class:
+  classes:
   - "Khang"
   - "MinhThy"
+  - "Unknown"
   # - "MaiThy"
   max_images_per_class: 500
   train_count: 150
@@ -18,7 +19,7 @@ train:
   epochs: 40
   learning_rate: 0.0005
   weight_decay: 0.0005
-  early_stopping_patience: 8
+  early_stopping_patience: 5
   # lr_scheduler_step_size: 5
   # lr_scheduler_gamma: 0.1
   lr_scheduler: "cosine"

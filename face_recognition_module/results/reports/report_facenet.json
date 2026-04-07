@@ -1,0 +1,33 @@
+{
+    "Khang": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 75.0
+    },
+    "MinhThy": {
+        "precision": 1.0,
+        "recall": 0.92,
+        "f1-score": 0.9583333333333334,
+        "support": 75.0
+    },
+    "Unknown": {
+        "precision": 0.9259259259259259,
+        "recall": 1.0,
+        "f1-score": 0.9615384615384616,
+        "support": 75.0
+    },
+    "accuracy": 0.9733333333333334,
+    "macro avg": {
+        "precision": 0.9753086419753086,
+        "recall": 0.9733333333333333,
+        "f1-score": 0.9732905982905984,
+        "support": 225.0
+    },
+    "weighted avg": {
+        "precision": 0.9753086419753086,
+        "recall": 0.9733333333333334,
+        "f1-score": 0.9732905982905983,
+        "support": 225.0
+    }
+}
