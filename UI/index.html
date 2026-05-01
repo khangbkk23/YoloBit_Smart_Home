@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YoloHome Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+    header p { color: #64748b; margin-top: 6px; font-size: 0.9rem; }
+    #last-update { display: inline-block; margin-top: 8px; font-size: 0.75rem; color: #475569; }
+
+    /* ── Auth wrapper ── */
+    #auth-section {
+      width: 100%;
+      max-width: 380px;
+    }
+
+    .auth-card {
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 16px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .auth-card h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      text-align: center;
+      color: #e2e8f0;
+    }
+
+    .auth-tabs {
+      display: flex;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #2d3148;
+    }
+    .auth-tab {
+      flex: 1;
+      padding: 8px;
+      background: transparent;
+      border: none;
+      color: #64748b;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .auth-tab.active { background: #2d3148; color: #e2e8f0; }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 0.8rem; font-weight: 500; color: #94a3b8; }
+    .form-group input {
+      padding: 10px 14px;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-group input:focus { border-color: #38bdf8; }
+
+    .error-msg {
+      font-size: 0.82rem;
+      color: #f87171;
+      text-align: center;
+      min-height: 1.2em;
+    }
+
+    /* ── Buttons ── */
+    button {
+      padding: 10px 28px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    button:active { transform: scale(0.96); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      color: #0f1117;
+    }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-on  { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+    .btn-off { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    .btn-on:hover, .btn-off:hover { opacity: 0.85; }
+    .btn-logout {
+      background: transparent;
+      border: 1px solid #2d3148;
+      color: #64748b;
+      font-size: 0.8rem;
+      padding: 6px 16px;
+    }
+    .btn-logout:hover { border-color: #64748b; color: #94a3b8; }
+
+    /* ── Dashboard ── */
+    #dashboard-section { width: 100%; max-width: 800px; }
+
+    .dash-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .welcome { font-size: 0.9rem; color: #64748b; }
+    .welcome span { color: #38bdf8; font-weight: 600; }
+
+    /* ── Grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    .card-icon { font-size: 2rem; line-height: 1; }
+    .card-label { font-size: 0.8rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; }
+    .card-value { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+    .card-unit  { font-size: 1rem; font-weight: 400; color: #94a3b8; margin-left: 4px; }
+
+    .card.temp .card-value { color: #fb923c; }
+    .card.humi .card-value { color: #38bdf8; }
+    .card.led  .card-value { font-size: 1.1rem; }
+
+    /* ── LED badge ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background 0.3s, color 0.3s;
+    }
+    .badge.on  { background: #14532d; color: #4ade80; }
+    .badge.off { background: #1e293b; color: #64748b; }
+    .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .badge.on .dot { animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* ── Control card ── */
+    .card.control { grid-column: 1 / -1; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .control-title { flex: 1; min-width: 120px; }
+    .control-title .card-label { margin-bottom: 4px; }
+    .control-title span { font-size: 1rem; font-weight: 500; color: #cbd5e1; }
+    .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
+
+    /* ── Skeleton ── */
+    .skeleton {
+      display: inline-block;
+      background: linear-gradient(90deg, #2d3148 25%, #3d4165 50%, #2d3148 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 6px;
+      min-width: 60px;
+      height: 1em;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    /* ── Footer ── */
+    footer { margin-top: 48px; font-size: 0.75rem; color: #334155; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏠 YoloHome</h1>
+  <p>Smart Home Dashboard</p>
+</header>
+
+<!-- ── Auth section ── -->
+<div id="auth-section">
+  <div class="auth-card">
+    <h2>Đăng nhập</h2>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Đăng nhập</button>
+      <button class="auth-tab"        onclick="switchTab('register')">Đăng ký</button>
+    </div>
+
+    <!-- Login form -->
+    <div id="login-form">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-group">
+          <label>Tên đăng nhập</label>
+          <input type="text" id="login-username" placeholder="Nhập tên đăng nhập" />
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu</label>
+          <input type="password" id="login-password" placeholder="Nhập mật khẩu"
+                 onkeydown="if(event.key==='Enter') doLogin()" />
+        </div>
+        <div class="error-msg" id="login-error"></div>
+        <button class="btn-primary" onclick="doLogin()">Đăng nhập</button>
+      </div>
+    </div>
+
+    <!-- Register form -->
+    <div id="register-form" class="hidden">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-group">
+          <label>Tên đăng nhập</label>
+          <input type="text" id="reg-username" placeholder="Ít nhất 3 ký tự" />
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu</label>
+          <input type="password" id="reg-password" placeholder="Ít nhất 6 ký tự" />
+        </div>
+        <div class="error-msg" id="reg-error"></div>
+        <button class="btn-primary" onclick="doRegister()">Tạo tài khoản</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Dashboard section ── -->
+<div id="dashboard-section" class="hidden">
+
+  <div class="dash-header">
+    <div>
+      <p class="welcome">Xin chào, <span id="welcome-name"></span></p>
+      <span id="last-update" style="font-size:0.75rem;color:#475569;">Đang tải...</span>
+    </div>
+    <button class="btn-logout" onclick="doLogout()">Đăng xuất</button>
+  </div>
+
+  <div class="grid">
+
+    <!-- Nhiệt độ -->
+    <div class="card temp">
+      <div class="card-icon">🌡️</div>
+      <div class="card-label">Nhiệt độ</div>
+      <div class="card-value">
+        <span id="temp"><span class="skeleton">&nbsp;&nbsp;&nbsp;&nbsp;</span></span>
+        <span class="card-unit">°C</span>
+      </div>
+    </div>
+
+    <!-- Độ ẩm -->
+    <div class="card humi">
+      <div class="card-icon">💧</div>
+      <div class="card-label">Độ ẩm</div>
+      <div class="card-value">
+        <span id="humi"><span class="skeleton">&nbsp;&nbsp;&nbsp;&nbsp;</span></span>
+        <span class="card-unit">%</span>
+      </div>
+    </div>
+
+    <!-- LED -->
+    <div class="card led">
+      <div class="card-icon">💡</div>
+      <div class="card-label">Đèn LED</div>
+      <div class="card-value">
+        <span id="led-badge" class="badge off">
+          <span class="dot"></span>
+          <span id="led">--</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- Điều khiển -->
+    <div class="card control">
+      <div class="control-title">
+        <div class="card-label">Điều khiển</div>
+        <span>Bật / Tắt đèn từ xa</span>
+      </div>
+      <div class="btn-group">
+        <button class="btn-on"  onclick="turnOn()">⚡ Bật đèn</button>
+        <button class="btn-off" onclick="turnOff()">🌙 Tắt đèn</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>YoloHome &copy; 2026 — Kết nối qua Adafruit IO</footer>
+
+<script>
+  const API = "http://localhost:5000/api";
+  let token = localStorage.getItem("yolohome_token");
+  let pollTimer = null;
+
+  // ── Khởi động ──────────────────────────────────────────────────────────────
+  (function init() {
+    if (token) {
+      const username = localStorage.getItem("yolohome_user");
+      showDashboard(username);
+    }
+  })();
+
+  // ── Tab switch ─────────────────────────────────────────────────────────────
+  function switchTab(tab) {
+    document.getElementById("login-form").classList.toggle("hidden",    tab !== "login");
+    document.getElementById("register-form").classList.toggle("hidden", tab !== "register");
+    document.querySelectorAll(".auth-tab").forEach((el, i) =>
+      el.classList.toggle("active", (tab === "login") ? i === 0 : i === 1)
+    );
+    document.getElementById("login-error").textContent = "";
+    document.getElementById("reg-error").textContent   = "";
+  }
+
+  // ── Đăng nhập ──────────────────────────────────────────────────────────────
+  async function doLogin() {
+    const username = document.getElementById("login-username").value.trim();
+    const password = document.getElementById("login-password").value;
+    const errEl    = document.getElementById("login-error");
+    errEl.textContent = "";
+
+    try {
+      const res  = await fetch(`${API}/login`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = data.error; return; }
+
+      token = data.token;
+      localStorage.setItem("yolohome_token", token);
+      localStorage.setItem("yolohome_user",  data.username);
+      showDashboard(data.username);
+    } catch {
+      errEl.textContent = "Không kết nối được server";
+    }
+  }
+
+  // ── Đăng ký ────────────────────────────────────────────────────────────────
+  async function doRegister() {
+    const username = document.getElementById("reg-username").value.trim();
+    const password = document.getElementById("reg-password").value;
+    const errEl    = document.getElementById("reg-error");
+    errEl.textContent = "";
+
+    try {
+      const res  = await fetch(`${API}/register`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = data.error; return; }
+
+      errEl.style.color = "#4ade80";
+      errEl.textContent = "Đăng ký thành công! Đang chuyển sang đăng nhập...";
+      setTimeout(() => {
+        errEl.style.color = "";
+        document.getElementById("login-username").value = username;
+        switchTab("login");
+      }, 1200);
+    } catch {
+      errEl.textContent = "Không kết nối được server";
+    }
+  }
+
+  // ── Đăng xuất ──────────────────────────────────────────────────────────────
+  function doLogout() {
+    token = null;
+    localStorage.removeItem("yolohome_token");
+    localStorage.removeItem("yolohome_user");
+    clearInterval(pollTimer);
+    document.getElementById("dashboard-section").classList.add("hidden");
+    document.getElementById("auth-section").classList.remove("hidden");
+    document.getElementById("login-password").value = "";
+  }
+
+  // ── Hiện dashboard ─────────────────────────────────────────────────────────
+  function showDashboard(username) {
+    document.getElementById("auth-section").classList.add("hidden");
+    document.getElementById("dashboard-section").classList.remove("hidden");
+    document.getElementById("welcome-name").textContent = username;
+    update();
+    pollTimer = setInterval(update, 3000);
+  }
+
+  // ── Đọc sensor ─────────────────────────────────────────────────────────────
+  async function update() {
+    try {
+      const res = await fetch(`${API}/sensor`, {
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+
+      if (res.status === 401) { doLogout(); return; }
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      document.getElementById("temp").textContent = parseFloat(data["bbc-temp"]).toFixed(1);
+      document.getElementById("humi").textContent = parseFloat(data["bbc-humi"]).toFixed(1);
+
+      const ledVal  = (data["bbc-led"] || "").trim().toUpperCase();
+      document.getElementById("led").textContent  = ledVal === "ON" ? "Đang bật" : "Đang tắt";
+      document.getElementById("led-badge").className = "badge " + (ledVal === "ON" ? "on" : "off");
+
+      document.getElementById("last-update").textContent =
+        "Cập nhật lúc " + new Date().toLocaleTimeString("vi-VN");
+    } catch {
+      document.getElementById("last-update").textContent = "⚠️ Lỗi kết nối";
+    }
+  }
+
+  // ── Điều khiển LED ─────────────────────────────────────────────────────────
+  async function sendLed(value) {
+    await fetch(`${API}/led`, {
+      method:  "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      body:    JSON.stringify({ value })
+    });
+    setTimeout(update, 800);
+  }
+
+  function turnOn()  { sendLed("ON"); }
+  function turnOff() { sendLed("OFF"); }
+</script>
+</body>
+</html>
