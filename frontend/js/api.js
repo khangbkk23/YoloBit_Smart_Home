@@ -1,0 +1,80 @@
+const API_URL = "http://localhost:5000/api";
+
+const ApiService = {
+  getToken: () => localStorage.getItem("yolohome_token"),
+  getUser: () => localStorage.getItem("yolohome_user"),
+  setAuth: (token, username) => {
+    localStorage.setItem("yolohome_token", token);
+    localStorage.setItem("yolohome_user", username);
+  },
+  clearAuth: () => {
+    localStorage.removeItem("yolohome_token");
+    localStorage.removeItem("yolohome_user");
+  },
+  isLoggedIn() { return !!this.getToken(); },
+
+  _auth() { return { "Authorization": `Bearer ${ApiService.getToken()}` }; },
+  _json() { return { ...ApiService._auth(), "Content-Type": "application/json" }; },
+
+  async _get(path) {
+    const res = await fetch(`${API_URL}${path}`, { headers: this._auth() });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  login: async (username, password) => {
+    const res = await fetch(`${API_URL}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  register: async (name, username, password) => {
+    const res = await fetch(`${API_URL}/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, username, password })
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  getSensors: async () => ApiService._get('/sensor'),
+
+  sendLed: async (device_id, value, trigger_by = "Manual") => {
+    const res = await fetch(`${API_URL}/led`, {
+      method: "POST",
+      headers: ApiService._json(),
+      body: JSON.stringify({ device_id, value, trigger_by })
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  getDeviceStatus: async (device_id) => ApiService._get(`/device/status?device_id=${device_id}`),
+
+  getDeviceHistory: async (device_id, limit = 20) =>
+    ApiService._get(`/history/device?thiet_bi_id=${device_id}&limit=${limit}`),
+
+  getSensorHistory: async (doi_tuong_id, limit = 30) =>
+    ApiService._get(`/history/sensor?doi_tuong_id=${doi_tuong_id}&limit=${limit}`),
+
+  getNotifications: async (limit = 100) =>
+    ApiService._get(`/notifications?limit=${limit}`),
+
+  getThreshold: async (doi_tuong_id) =>
+    ApiService._get(`/threshold?doi_tuong_id=${doi_tuong_id}`),
+
+  updateThreshold: async (doi_tuong_id, upper, lower) => {
+    const res = await fetch(`${API_URL}/threshold`, {
+      method: 'PUT',
+      headers: ApiService._json(),
+      body: JSON.stringify({ doi_tuong_id, upper, lower })
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+};
