@@ -149,7 +149,6 @@ def evaluate_and_export(cfg):
         except Exception as e:
             print(f"  -> Export failed for {arch_name}: {e}")
             
-
 def main():
     cfg = load_config("conf/config.yaml")
     evaluate_and_export(cfg)

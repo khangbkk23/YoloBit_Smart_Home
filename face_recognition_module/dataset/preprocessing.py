@@ -1,100 +1,115 @@
 import os
 import cv2
 import glob
-import random
 import math
-import mediapipe as mp
+import numpy as np
+import shutil
+import torch
+from facenet_pytorch import MTCNN
+
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+shared_mtcnn = MTCNN(image_size=160, margin=20, keep_all=True, device=device)
 
 def get_video_paths(src_dir, class_name, split=None):
     class_dir = os.path.join(src_dir, class_name)
-
     if split:
         split_dir = os.path.join(class_dir, split)
         if os.path.exists(split_dir):
             return glob.glob(os.path.join(split_dir, "*.mp4"))
-
     return glob.glob(os.path.join(class_dir, "*.mp4"))
 
-def extract_frames(video_paths, out_dir, target_count, img_size=(160, 160)):
-    os.makedirs(out_dir, exist_ok=True)
-    if not video_paths:
+def prepare_output_dirs(out_dir, classes):
+    for split in ["train", "test"]: 
+        for cls in classes:
+            path = os.path.join(out_dir, split, cls)
+            if os.path.exists(path):
+                shutil.rmtree(path)
+            os.makedirs(path, exist_ok=True)
+
+def extract_frames(video_paths, out_dir, target_count, img_size=160):
+    if not video_paths or target_count <= 0:
         return
 
-    # Initialize MediaPipe face detection
-    mp_face_detection = mp.solutions.face_detection
-    face_detection = mp_face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.6)
+    shared_mtcnn.image_size = img_size
 
-    video_frame_counts = []
+    video_info = []
+    total_frames = 0
     for path in video_paths:
         cap = cv2.VideoCapture(path)
         if cap.isOpened():
-            video_frame_counts.append(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
-        else:
-            video_frame_counts.append(0)
+            f_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            if f_count > 0:
+                video_info.append({"path": path, "frame_count": f_count})
+                total_frames += f_count
         cap.release()
 
-    total_frames = sum(video_frame_counts)
     if total_frames == 0:
         return
 
     extracted_count = 0
 
-    for path, frames_in_video in zip(video_paths, video_frame_counts):
-        if frames_in_video == 0:
-            continue
-
-        ratio = frames_in_video / total_frames
+    for v_info in video_info:
+        path = v_info["path"]
+        f_count = v_info["frame_count"]
+        
+        ratio = f_count / total_frames
         frames_to_extract = math.ceil(target_count * ratio)
         frames_to_extract = min(frames_to_extract, target_count - extracted_count)
-
+        
         if frames_to_extract <= 0:
             break
 
-        step = max(1, frames_in_video // frames_to_extract)
+        buffer_multiplier = 2.0 
+        num_samples = min(f_count, int(frames_to_extract * buffer_multiplier))
+        
+        frame_indices = np.linspace(0, f_count - 1, num_samples, dtype=int)
 
         cap = cv2.VideoCapture(path)
-        frame_idx = 0
         count_this_video = 0
 
-        while True:
+        for frame_idx in frame_indices:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
             ret, frame = cap.read()
-            if not ret or count_this_video >= frames_to_extract:
+            
+            if not ret:
+                continue
+
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            
+            boxes, probs = shared_mtcnn.detect(rgb)
+
+            if boxes is None:
+                continue
+
+            valid_idx = np.where(probs >= 0.9)[0]
+            if len(valid_idx) == 0:
+                continue
+            
+            boxes = boxes[valid_idx]
+
+            areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+            largest_face_idx = np.argmax(areas)
+            best_box = boxes[largest_face_idx]
+
+            x1, y1, x2, y2 = [int(b) for b in best_box]
+            x1, y1 = max(0, x1), max(0, y1)
+            x2, y2 = min(frame.shape[1], x2), min(frame.shape[0], y2)
+
+            face = frame[y1:y2, x1:x2]
+            if face.size == 0 or face.shape[0] < 20 or face.shape[1] < 20: 
+                continue
+
+            face = cv2.resize(face, (img_size, img_size))
+
+            out_path = os.path.join(out_dir, f"img_{extracted_count:05d}.jpg")
+            cv2.imwrite(out_path, face)
+
+            extracted_count += 1
+            count_this_video += 1
+
+            if count_this_video >= frames_to_extract or extracted_count >= target_count:
                 break
-
-            if frame_idx % step == 0 and extracted_count < target_count:
-                rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                results = face_detection.process(rgb_frame)
-
-                if results.detections:
-                    detection = results.detections[0]
-                    bboxC = detection.location_data.relative_bounding_box
-                    ih, iw, _ = frame.shape
-                    
-                    x = int(bboxC.xmin * iw)
-                    y = int(bboxC.ymin * ih)
-                    w = int(bboxC.width * iw)
-                    h = int(bboxC.height * ih)
-
-                    # Compute padding margins
-                    margin_x = int(w * 0.2)
-                    margin_y = int(h * 0.2)
-                    
-                    x_min = max(0, x - margin_x)
-                    y_min = max(0, y - margin_y)
-                    x_max = min(iw, x + w + margin_x)
-                    y_max = min(ih, y + h + margin_y)
-
-                    face_crop = frame[y_min:y_max, x_min:x_max]
-
-                    if face_crop.size > 0:
-                        face_resized = cv2.resize(face_crop, img_size)
-                        out_path = os.path.join(out_dir, f"img_{extracted_count:05d}.jpg")
-                        cv2.imwrite(out_path, face_resized)
-                        
-                        extracted_count += 1
-                        count_this_video += 1
-
-            frame_idx += 1
 
         cap.release()
 
@@ -102,37 +117,13 @@ def process_all_data(cfg):
     src_data = cfg['data']['src_dir']
     out_data = cfg['data']['out_dir']
     classes = cfg['data']['classes']
-    
-    size_val = cfg['data'].get('img_size', 160)
-    img_size = (size_val, size_val) 
-    
-    val_ratio = cfg['data'].get('val_ratio', 0.15)
+    img_size = cfg['data'].get('img_size', 160)
 
     for cls in classes:
-        if cls == "Unknown":
-            continue
-            
         train_videos = get_video_paths(src_data, cls, "train")
-        
-        if not train_videos:
-            continue
-        
-        print(f"{cls} videos:", train_videos)
-        
-        # Video-level split mechanism
-        if len(train_videos) > 1:
-            random.shuffle(train_videos)
-            n_val = max(1, round(len(train_videos) * val_ratio))
-            val_videos = train_videos[:n_val]
-            train_videos = train_videos[n_val:]
-        else:
-            val_videos = train_videos
-
-        extract_frames(train_videos, os.path.join(out_data, "train", cls), cfg['data']['train_count'], img_size)
-        extract_frames(val_videos, os.path.join(out_data, "val", cls), cfg['data']['val_count'], img_size)
+        if train_videos:
+            extract_frames(train_videos, os.path.join(out_data, "train", cls), cfg['data']['train_count'], img_size)
 
         test_videos = get_video_paths(src_data, cls, "test")
         if test_videos:
             extract_frames(test_videos, os.path.join(out_data, "test", cls), cfg['data']['test_count'], img_size)
-            
-        print("SRC_DIR:", src_data)

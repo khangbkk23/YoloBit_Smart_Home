@@ -1,3 +1,4 @@
+# dataset/dataloader.py
 import os
 import torch
 from torchvision import datasets, transforms
@@ -13,18 +14,12 @@ def get_dataloaders(cfg):
 
     tfms = {
         'train': transforms.Compose([
-            transforms.RandomGrayscale(p=0.2),
-            transforms.RandomAffine(degrees=10, translate=(0.05, 0.05)),
-            transforms.RandomResizedCrop(img_size, scale=(0.7, 1.0)),
-            transforms.RandomHorizontalFlip(),
-            transforms.RandomRotation(15),
+            transforms.Resize((img_size, img_size)),
+            transforms.RandomHorizontalFlip(p=0.5),
             transforms.ColorJitter(
-                brightness=0.6,
-                contrast=0.5,
-                saturation=0.5,
-                hue=0.1
+                brightness=0.2,
+                contrast=0.2
             ),
-            transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.0)),
             transforms.ToTensor(),
             transforms.Normalize(
                 [0.485, 0.456, 0.406],

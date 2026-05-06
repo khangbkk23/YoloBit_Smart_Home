@@ -2,117 +2,108 @@ import os
 import cv2
 import glob
 import random
+import numpy as np
+import shutil
+from facenet_pytorch import MTCNN
+import torch
+
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 SRC_VIDEO_DIR = "data/Bao/train"
 OUT_DIR = "data/processed_images"
 
 IMG_SIZE = 160
-
 TRAIN_COUNT = 150
 VAL_COUNT = 30
 TEST_COUNT = 75
 TOTAL_REQUIRED = TRAIN_COUNT + VAL_COUNT + TEST_COUNT
 
-TARGET_FRAMES = 120
-STRIDE_MULTIPLIER = 2
+mtcnn = MTCNN(image_size=IMG_SIZE, margin=20, device=device)
 
 
 def ensure_dirs():
     for split in ["train", "val", "test"]:
-        os.makedirs(os.path.join(OUT_DIR, split, "Bao"), exist_ok=True)
+        path = os.path.join(OUT_DIR, split, "Bao")
+        if os.path.exists(path):
+            shutil.rmtree(path)
+        os.makedirs(path, exist_ok=True)
 
 
-def augment_image(img):
+def augment(img):
     return [
         img,
-        cv2.convertScaleAbs(img, alpha=1.1, beta=10),
         cv2.flip(img, 1),
+        cv2.convertScaleAbs(img, alpha=1.1, beta=10)
     ]
 
 
-def extract_frames_from_videos():
+def extract_faces():
     video_paths = glob.glob(os.path.join(SRC_VIDEO_DIR, "*.mp4"))
-    all_frames = []
+    frames = []
 
     for path in video_paths:
         cap = cv2.VideoCapture(path)
-        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-
-        if total_frames == 0:
-            cap.release()
-            continue
-
-        step = max(1, total_frames // (TARGET_FRAMES * STRIDE_MULTIPLIER))
-        offset = random.randint(0, step)
-
         frame_idx = 0
-        extracted = 0
 
         while True:
             ret, frame = cap.read()
             if not ret:
                 break
 
-            if (frame_idx + offset) % step == 0:
-                frame = cv2.resize(frame, (IMG_SIZE, IMG_SIZE))
+            if frame_idx % 5 != 0:
+                frame_idx += 1
+                continue
 
-                for aug in augment_image(frame):
-                    all_frames.append(aug)
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            faces = mtcnn(rgb)
 
-                extracted += 1
+            if faces is None:
+                frame_idx += 1
+                continue
+
+            if faces.ndim == 3:
+                faces = faces.unsqueeze(0)
+
+            for face in faces:
+                face = (face.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
+
+                for aug_img in augment(face):
+                    frames.append(aug_img)
 
             frame_idx += 1
 
         cap.release()
-        print(f"[{path}] extracted base frames: {extracted}")
 
-    random.shuffle(all_frames)
+    random.shuffle(frames)
 
-    if len(all_frames) > TOTAL_REQUIRED:
-        all_frames = random.sample(all_frames, TOTAL_REQUIRED)
+    if len(frames) > TOTAL_REQUIRED:
+        frames = random.sample(frames, TOTAL_REQUIRED)
 
-    print(f"Final total frames: {len(all_frames)}")
-    return all_frames
+    return frames
 
 
 def split_and_save(frames):
-    if len(frames) < TOTAL_REQUIRED:
-        raise ValueError(
-            f"Not enough images. Need {TOTAL_REQUIRED}, got {len(frames)}"
-        )
+    train = frames[:TRAIN_COUNT]
+    val = frames[TRAIN_COUNT:TRAIN_COUNT + VAL_COUNT]
+    test = frames[TRAIN_COUNT + VAL_COUNT:TOTAL_REQUIRED]
 
-    train_imgs = frames[:TRAIN_COUNT]
-    val_imgs = frames[TRAIN_COUNT:TRAIN_COUNT + VAL_COUNT]
-    test_imgs = frames[TRAIN_COUNT + VAL_COUNT:TOTAL_REQUIRED]
-
-    splits = {
-        "train": train_imgs,
-        "val": val_imgs,
-        "test": test_imgs
-    }
+    splits = {"train": train, "val": val, "test": test}
 
     for split, imgs in splits.items():
         out_dir = os.path.join(OUT_DIR, split, "Bao")
 
-        # clear old files
-        for old_file in glob.glob(os.path.join(out_dir, "*.jpg")):
-            os.remove(old_file)
-
         for i, img in enumerate(imgs):
-            path = os.path.join(out_dir, f"img_{i:05d}.jpg")
-            cv2.imwrite(path, img)
+            cv2.imwrite(os.path.join(out_dir, f"img_{i:05d}.jpg"), img)
 
-        print(f"{split}: {len(imgs)} images")
+        print(split, len(imgs))
 
 
 def main():
     ensure_dirs()
+    frames = extract_faces()
 
-    frames = extract_frames_from_videos()
-
-    if len(frames) == 0:
-        print("No frames extracted!")
-        return
+    if len(frames) < TOTAL_REQUIRED:
+        raise ValueError(f"Need {TOTAL_REQUIRED}, got {len(frames)}")
 
     split_and_save(frames)
 
