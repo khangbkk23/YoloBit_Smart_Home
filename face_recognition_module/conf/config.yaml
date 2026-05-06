@@ -1,57 +1,49 @@
 data:
-  src_dir: "data"
-  out_dir: "data/processed_images"
   classes:
-    - "Khang"
-    - "MinhThy"
-    - "TrongTin"
-    - "MaiThy"
-    - "Bao"
-  # - "Unknown"
-  # - "Unknown"
-  max_images_per_class: 500
-  train_count: 150
-  val_count: 30
-  test_count: 75
+  - Khang
+  - MinhThy
+  - TrongTin
+  - MaiThy
+  - Bao
   img_size: 160
+  max_images_per_class: 500
+  out_dir: data/processed_images
+  src_dir: data
+  test_count: 50
+  train_count: 200
+  val_count: 0
   val_ratio: 0.15
 
-train:
-  batch_size: 32
-  num_workers: 4
-  epochs: 40
-  learning_rate: 0.0001
-  weight_decay: 0.0005
-  early_stopping_patience: 10
-  # lr_scheduler_step_size: 5
-  # lr_scheduler_gamma: 0.1
-  lr_scheduler: "cosine"
-  T_max: 40
-  eta_min: 0.000001
-
-  seed: 42
-  label_smoothing: 0.05
-  fine_tune: true
-  unfreeze_epoch: 5
-
+embedding:
+  embedding_dim: 512
+  max_embeddings_per_class: 100
+  model_name: facenet
+  normalize: true
+  strategy: centroid
+inference:
+  similarity_metric: cosine
+  temporal_smoothing: 0.7
+  threshold: 0.75
+  tracking_distance_threshold: 50
+  unknown_threshold: 0.5
 model:
   architectures:
-    - "facenet"
-    - "mobilenet_v3_small"
-    - "efficientnet_b3"
-  export_format: "onnx"
-  save_dir: "results/saved_checkpoints"
-
-embedding:
-  model_name: "facenet"
-  embedding_dim: 512
-  normalize: true
-  strategy: "centroid" 
-  max_embeddings_per_class: 100
-  
-inference:
-  similarity_metric: "cosine"
-  threshold: 0.6
-  unknown_threshold: 0.5
-  temporal_smoothing: 0.7
-  tracking_distance_threshold: 50
+  - facenet
+  - mobilenet_v3_small
+  - efficientnet_b3
+  export_format: onnx
+  save_dir: results/saved_checkpoints
+train:
+  T_max: 40
+  batch_size: 32
+  early_stopping_patience: 10
+  epochs: 40
+  eta_min: 1.0e-06
+  fine_tune: true
+  label_smoothing: 0.05
+  learning_rate: 0.0001
+  lr_scheduler: cosine
+  num_workers: 4
+  seed: 42
+  unfreeze_epoch: 5
+  weight_decay: 0.0005

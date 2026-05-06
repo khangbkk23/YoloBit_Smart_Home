@@ -1,5 +1,4 @@
 # scripts/02_build_embeddings.py
-
 import os
 import sys
 import json
@@ -14,30 +13,26 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from conf.config import load_config
 from models.facenet_embedding import FaceNetEmbedding
 
-def get_transform(img_size):
-    return transforms.Compose([
-        transforms.Resize((img_size, img_size)),
-        transforms.ToTensor(),
-        transforms.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225]
-        )
-    ])
+def remove_outliers(embeddings, threshold=0.5):
+    # L2 Norm & Centroid
+    centroid = embeddings.mean(axis=0)
+    centroid = centroid / (np.linalg.norm(centroid) + 1e-9)
 
-def compute_embedding(model, img, device):
-    with torch.no_grad():
-        emb = model(img.to(device))
-    return emb.cpu().numpy()[0]
+    # Vectorize Cosine Similarity
+    sims = embeddings @ centroid
+    filtered = embeddings[sims >= threshold]
 
+    if len(filtered) < 5:
+        return embeddings
+    return filtered
 
 def build_database(cfg):
     data_dir = cfg['data']['out_dir']
     classes = cfg['data']['classes']
     img_size = cfg['data']['img_size']
-
+    
     save_dir = cfg['model']['save_dir']
     os.makedirs(save_dir, exist_ok=True)
-
     save_path = os.path.join(save_dir, "embeddings.json")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -47,71 +42,80 @@ def build_database(cfg):
         normalize=cfg['embedding']['normalize']
     ).eval().to(device)
 
-    transform = get_transform(img_size)
+    transform = transforms.Compose([
+        transforms.Resize((img_size, img_size)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
+    ])
 
     strategy = cfg['embedding']['strategy']
-    max_per_class = cfg['embedding']['max_embeddings_per_class']
+    
+    max_per_class = cfg['embedding'].get('max_embeddings_per_class', 200)
 
     database = {}
 
-    for cls in classes:
-        cls_path = os.path.join(data_dir, "train", cls)
+    print(f"Extracting features on device: {device.upper()}")
 
-        if not os.path.exists(cls_path):
-            continue
+    with torch.no_grad():
+        for cls in classes:
+            cls_path = os.path.join(data_dir, "train", cls)
 
-        img_paths = [
-            os.path.join(cls_path, f)
-            for f in os.listdir(cls_path)
-            if f.endswith(".jpg")
-        ]
+            if not os.path.exists(cls_path):
+                continue
 
-        if len(img_paths) == 0:
-            print(f"WARNING: {cls} has 0 images")
-            continue
+            img_paths = [os.path.join(cls_path, f) for f in os.listdir(cls_path) if f.endswith(".jpg")]
 
-        # limit embeddings
-        if len(img_paths) > max_per_class:
-            img_paths = np.random.choice(img_paths, max_per_class, replace=False)
+            if len(img_paths) == 0:
+                print(f"WARNING: {cls} has 0 images")
+                continue
 
-        print(f"Processing {cls}: {len(img_paths)} images")
+            if len(img_paths) > max_per_class:
+                img_paths = np.random.choice(img_paths, max_per_class, replace=False).tolist()
 
-        embeddings = []
+            print(f"Processing {cls}: {len(img_paths)} images")
+            embeddings = []
 
-        for img_path in tqdm(img_paths):
-            try:
-                img = Image.open(img_path).convert("RGB")
-                img = transform(img).unsqueeze(0)
+            for img_path in tqdm(img_paths, desc=cls):
+                try:
+                    img = Image.open(img_path).convert("RGB")
+                    
+                    # Apply transform dimension: [1, C, H, W]
+                    face_tensor = transform(img).unsqueeze(0).to(device)
+                    
+                    # Forward pass
+                    emb = model(face_tensor).cpu().numpy()[0]
+                    
+                    if np.linalg.norm(emb) < 1e-6:
+                        continue
+                        
+                    embeddings.append(emb)
 
-                emb = compute_embedding(model, img, device)
-                embeddings.append(emb)
+                except Exception as e:
+                    print(f"Error processing {img_path}: {e}")
 
-            except Exception as e:
-                print(f"Error: {img_path}", e)
+            if len(embeddings) == 0:
+                continue
 
-        embeddings = np.array(embeddings)
+            embeddings = np.array(embeddings)
+            embeddings = remove_outliers(embeddings, threshold=0.5)
 
-        if strategy == "centroid":
-            centroid = embeddings.mean(axis=0)
-            centroid = centroid / np.linalg.norm(centroid)
-            database[cls] = centroid.tolist()
-
-        elif strategy == "all":
-            database[cls] = embeddings.tolist()
-
-        else:
-            raise ValueError(f"Unknown strategy: {strategy}")
+            if strategy == "centroid":
+                centroid = embeddings.mean(axis=0)
+                centroid = centroid / (np.linalg.norm(centroid) + 1e-9)
+                database[cls] = centroid.tolist()
+            elif strategy == "all":
+                database[cls] = embeddings.tolist()
+            else:
+                raise ValueError(f"Unknown strategy: {strategy}")
 
     with open(save_path, "w") as f:
         json.dump(database, f, indent=2)
 
-    print(f"\nSaved embeddings to {save_path}")
-
+    print(f"\n[DONE] Saved embeddings to {save_path}")
 
 def main():
     cfg = load_config("conf/config.yaml")
     build_database(cfg)
-
 
 if __name__ == "__main__":
     main()
