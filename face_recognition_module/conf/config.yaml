@@ -2,10 +2,12 @@ data:
   src_dir: "data"
   out_dir: "data/processed_images"
   classes:
-  - "Khang"
-  - "MinhThy"
-  - "TrongTin"
-  - "MaiThy"
+    - "Khang"
+    - "MinhThy"
+    - "TrongTin"
+    - "MaiThy"
+    - "Bao"
+  # - "Unknown"
   # - "Unknown"
   max_images_per_class: 500
   train_count: 150
@@ -40,3 +42,16 @@ model:
   export_format: "onnx"
   save_dir: "results/saved_checkpoints"
 
+embedding:
+  model_name: "facenet"
+  embedding_dim: 512
+  normalize: true
+  strategy: "centroid" 
+  max_embeddings_per_class: 100
+  
+inference:
+  similarity_metric: "cosine"
+  threshold: 0.6
+  unknown_threshold: 0.5
+  temporal_smoothing: 0.7
+  tracking_distance_threshold: 50
