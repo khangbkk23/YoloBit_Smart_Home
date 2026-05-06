@@ -5,8 +5,15 @@ import random
 import math
 import mediapipe as mp
 
-def get_video_paths(src_dir, class_name, split):
-    return glob.glob(os.path.join(src_dir, class_name, split, "*.mp4"))
+def get_video_paths(src_dir, class_name, split=None):
+    class_dir = os.path.join(src_dir, class_name)
+
+    if split:
+        split_dir = os.path.join(class_dir, split)
+        if os.path.exists(split_dir):
+            return glob.glob(os.path.join(split_dir, "*.mp4"))
+
+    return glob.glob(os.path.join(class_dir, "*.mp4"))
 
 def extract_frames(video_paths, out_dir, target_count, img_size=(160, 160)):
     os.makedirs(out_dir, exist_ok=True)
@@ -109,7 +116,9 @@ def process_all_data(cfg):
         
         if not train_videos:
             continue
-
+        
+        print(f"{cls} videos:", train_videos)
+        
         # Video-level split mechanism
         if len(train_videos) > 1:
             random.shuffle(train_videos)
@@ -125,3 +134,5 @@ def process_all_data(cfg):
         test_videos = get_video_paths(src_data, cls, "test")
         if test_videos:
             extract_frames(test_videos, os.path.join(out_data, "test", cls), cfg['data']['test_count'], img_size)
+            
+        print("SRC_DIR:", src_data)

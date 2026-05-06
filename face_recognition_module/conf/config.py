@@ -1,6 +1,6 @@
 import yaml
 import os
-def load_config(path="conf/config.yaml"):
+def load_config(path="./conf/config.yaml"):
     if not os.path.exists(path):
         raise FileNotFoundError(f"Cannot find config file at {path}")
     

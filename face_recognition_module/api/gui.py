@@ -13,7 +13,7 @@ import cv2
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from conf.config import load_config
 
-cfg = load_config("conf/config.yaml")
+cfg = load_config()
 CLASSES = cfg['data']['classes']
 IMG_SIZE = cfg['data']['img_size']
 SAVE_DIR = cfg['model']['save_dir']
