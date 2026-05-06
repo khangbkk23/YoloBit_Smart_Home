@@ -63,31 +63,24 @@ sqlcmd -S localhost -U root -P [YOURPASSWORD] -d yolohome -i insert.sql
 sqlcmd -S localhost -U root -P [YOURPASSWORD] -d yolohome -i trigger.sql
 ```
 
-hoặc copy-paste từng file sql chạy trong database server
-### Sửa config database MySQL trong backend
+hoặc copy-paste từng file sql chạy trong MySQL Workbench (hoặc DBMS khác(tự sửa code sql))
+
+### Sửa config database MySQL trong file .env
 ```python
-# backend/backend.py
-MYSQL_HOST     = os.getenv("MYSQL_HOST", "localhost")
-MYSQL_USER     = os.getenv("MYSQL_USER", "root")
-MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "[YOURPASSWORD]")
-MYSQL_DB       = os.getenv("MYSQL_DB", "yolohome")
+# backend/.env
+DB_PASS=[YOURPASSWORD]
 ```
-### Chạy backend
+### Chạy server
 ```bash
 // Server mặc định port 5000
 cd backend
-python backend.py
+// npm install nếu chưa install
+npm run dev
 ```
 
-### Chạy frontend
-```bash
-cd frontend
-python -m http.server 8000
-```
+Truy cập http://localhost:8000 để thao tác trên giao diện
 
-Truy cập http://localhost:8000
-
-## Hướng dẫn test api bằng PostMan
+## Hướng dẫn test một vài api bằng PostMan (for Backend)
 
 ### Test API Đăng nhập
 ```bash
