@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YoloHome</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── Auth ── -->
+<div id="auth-section">
+  <div class="auth-card">
+    <div class="auth-logo">🏠 <span>YoloHome</span></div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Đăng nhập</button>
+      <button class="auth-tab" onclick="switchTab('register')">Đăng ký</button>
+    </div>
+    <div id="login-form">
+      <div class="form-group">
+        <label>Tên đăng nhập</label>
+        <input type="text" id="login-username" placeholder="Nhập tên đăng nhập" />
+      </div>
+      <div class="form-group">
+        <label>Mật khẩu</label>
+        <input type="password" id="login-password" placeholder="Nhập mật khẩu"
+          onkeydown="if(event.key==='Enter') doLogin()" />
+      </div>
+      <div class="error-msg" id="login-error"></div>
+      <button class="btn-primary" onclick="doLogin()">Đăng nhập</button>
+    </div>
+    <div id="register-form" class="hidden">
+      <div class="form-group">
+        <label>Tên đầy đủ</label>
+        <input type="text" id="reg-name" placeholder="Ít nhất 3 ký tự" />
+      </div>
+      <div class="form-group">
+        <label>Tên đăng nhập</label>
+        <input type="text" id="reg-username" placeholder="Ít nhất 3 ký tự" />
+      </div>
+      <div class="form-group">
+        <label>Mật khẩu</label>
+        <input type="password" id="reg-password" placeholder="Ít nhất 6 ký tự" />
+      </div>
+      <div class="error-msg" id="reg-error"></div>
+      <button class="btn-primary" onclick="doRegister()">Tạo tài khoản</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── App ── -->
+<div id="app-section" class="hidden">
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="nav-brand"><span>YoloHome</span></div>
+    <div class="nav-links">
+      <button class="nav-btn active" data-page="home" onclick="showPage('home')">Trang chủ</button>
+      <button class="nav-btn" data-page="devices" onclick="showPage('devices')">Thiết bị</button>
+      <button class="nav-btn" data-page="data" onclick="showPage('data')">Dữ liệu</button>
+      <button class="nav-btn" data-page="notifications" onclick="showPage('notifications')">Thông báo</button>
+    </div>
+    <div class="nav-user">
+      <span id="nav-username"></span>
+      <button class="btn-logout" onclick="doLogout()">Đăng xuất</button>
+    </div>
+  </nav>
+
+  <!-- Mobile user bar -->
+  <div class="mobile-user-bar">
+    <span>Xin chào, <strong id="mobile-username"></strong></span>
+    <button class="btn-logout" onclick="doLogout()">Đăng xuất</button>
+  </div>
+
+  <!-- ── Trang chủ ── -->
+  <div id="page-home" class="page">
+    <div class="container">
+
+      <div class="hero-card">
+        <div class="hero-icon">🏠</div>
+        <div class="hero-body">
+          <h2>YoloHome — Nhà thông minh</h2>
+          <p>Giám sát nhiệt độ, độ ẩm, ánh sáng và điều khiển thiết bị từ xa theo thời gian thực thông qua Adafruit IO.</p>
+          <div class="hero-tags">
+            <span class="tag">Realtime</span>
+            <span class="tag">Điều khiển từ xa</span>
+            <span class="tag">Cảnh báo ngưỡng</span>
+          </div>
+        </div>
+      </div>
+
+      
+
+      <div class="section-title">Thông báo gần đây</div>
+      <div id="home-notif-list" class="notif-list"><div class="empty-state">Đang tải...</div></div>
+
+    </div>
+  </div>
+
+  <!-- ── Thiết bị ── -->
+  <div id="page-devices" class="page hidden">
+    <div class="container">
+      <div class="page-title">Thiết bị</div>
+
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label>Loại thiết bị</label>
+          <select id="device-type-filter">
+            <option value="led">Đèn LED</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Thiết bị</label>
+          <select id="device-select" onchange="onDeviceChange()">
+            <option value="LED1">LED1 — Phòng khách</option>
+            <option value="LED2">LED2 — Phòng ngủ</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card device-status-card">
+        <div class="card-label">Trạng thái hiện tại</div>
+        <div class="device-status-row">
+          <div class="device-status-icon-wrap">💡</div>
+          <div>
+            <div id="device-name-display" class="device-name">LED1 — Phòng khách</div>
+            <span id="device-status-badge" class="badge off">
+              <span class="dot"></span><span id="device-status-text">Đang tắt</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Điều khiển thiết bị</div>
+        <div class="trigger-tabs">
+          <button class="trigger-tab active" data-trigger="Manual" onclick="selectTrigger(this)">Thủ công</button>
+          <button class="trigger-tab" data-trigger="Voice" onclick="selectTrigger(this)">Giọng nói</button>
+          <button class="trigger-tab" data-trigger="Face" onclick="selectTrigger(this)">Khuôn mặt</button>
+        </div>
+        <div id="control-hint" class="control-hint hidden"></div>
+        <div class="btn-group">
+          <button class="btn-on" onclick="controlDevice('ON')">Bật</button>
+          <button class="btn-off" onclick="controlDevice('OFF')">Tắt</button>
+        </div>
+        <div id="control-feedback" class="control-feedback"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Lịch sử điều khiển</div>
+        <div id="device-history-list"><div class="empty-state">Đang tải...</div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Dữ liệu ── -->
+  <div id="page-data" class="page hidden">
+    <div class="container">
+      <div class="page-title">Dữ liệu cảm biến</div>
+
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label>Loại dữ liệu</label>
+          <select id="data-type-select" onchange="onDataTypeChange()">
+            <option value="temp">Nhiệt độ</option>
+            <option value="humi">Độ ẩm</option>
+            <option value="light">Ánh sáng</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Cảm biến</label>
+          <select id="data-sensor-select" onchange="onDataSensorChange()">
+            <option value="TE1">TE1 — Phòng khách</option>
+            <option value="TE2">TE2 — Phòng ngủ</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card device-status-card">
+        <div class="card-label" id="data-stat-label">Nhiệt độ — Phòng khách</div>
+        <div class="device-status-row">
+          <div class="device-status-icon-wrap" id="data-stat-icon">🌡️</div>
+          <div>
+            <div class="device-name" id="data-stat-name">TE1 — Phòng khách</div>
+            <div class="stat-value temp" id="data-stat-value">-- <span class="stat-unit" id="data-stat-unit">°C</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card threshold-card">
+        <div class="card-label">Ngưỡng cảnh báo — <span id="threshold-sensor-name"></span></div>
+        <div class="threshold-form">
+          <div class="threshold-field">
+            <label>Ngưỡng cao</label>
+            <input type="number" id="threshold-upper" step="0.1" placeholder="--" />
+          </div>
+          <div class="threshold-field">
+            <label>Ngưỡng thấp</label>
+            <input type="number" id="threshold-lower" step="0.1" placeholder="--" />
+          </div>
+          <button class="btn-save-threshold" onclick="saveThreshold()">Lưu</button>
+        </div>
+        <div id="threshold-feedback" class="control-feedback"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div class="card-label" id="chart-label">Lịch sử nhiệt độ</div>
+          <div id="chart-stats" class="chart-stats"></div>
+        </div>
+        <div class="chart-wrap"><canvas id="sensorChart"></canvas></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Thông báo ── -->
+  <div id="page-notifications" class="page hidden">
+    <div class="container">
+      <div class="page-title">Thông báo</div>
+      <div class="notif-filter-bar">
+        <button class="notif-filter-btn active" data-type="all" onclick="filterNotifications(this)">Tất cả</button>
+        <button class="notif-filter-btn" data-type="warning" onclick="filterNotifications(this)">⚠️ Cảnh báo</button>
+        <button class="notif-filter-btn" data-type="control" onclick="filterNotifications(this)">👤 Điều khiển</button>
+      </div>
+      <div id="notifications-list" class="notif-list"><div class="empty-state">Đang tải...</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
