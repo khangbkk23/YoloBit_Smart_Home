@@ -1,3 +1,4 @@
+# face_recognition_module/models/facenet.py
 import torch.nn as nn
 from facenet_pytorch import InceptionResnetV1
 
