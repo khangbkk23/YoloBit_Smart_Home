@@ -40,13 +40,33 @@ exports.getStatus = async (device_id) => {
 exports.getDeviceById = async (device_id) => {
   const sql = 'SELECT * FROM Device WHERE id_device = ?';
   const [rows] = await db.query(sql, [device_id]);
-  return rows.length > 0 ? rows[0] : null;
+  if (rows.length === 0) return null;
+  const device = rows[0];
+
+  const statusSql = 'SELECT status_value AS value, status_label AS label FROM Device_Status WHERE device_id = ?';
+  const [statuses] = await db.query(statusSql, [device_id]);
+  device.statuses = statuses;
+
+  return device;
 };
 
 exports.getAllDevices = async () => {
   const sql = 'SELECT * FROM Device';
-  const [rows] = await db.query(sql);
-  return rows;
+  const [devices] = await db.query(sql);
+
+  const statusSql = 'SELECT * FROM Device_Status';
+  const [statuses] = await db.query(statusSql);
+
+  const statusesByDevice = {};
+  statuses.forEach(s => {
+    if (!statusesByDevice[s.device_id]) statusesByDevice[s.device_id] = [];
+    statusesByDevice[s.device_id].push({ value: s.status_value, label: s.status_label });
+  });
+
+  return devices.map(d => ({
+    ...d,
+    statuses: statusesByDevice[d.id_device] || []
+  }));
 };
 
 exports.addDevice = async (id_device, name, feed_id, description) => {
@@ -60,4 +80,11 @@ exports.addDevice = async (id_device, name, feed_id, description) => {
 
   const insertDevice = 'INSERT INTO Device (id_device, Name, description, status, feed_id) VALUES (?, ?, ?, ?, ?)';
   await db.query(insertDevice, [id_device, name, description || 'Added dynamically', 'OFF', feed_id]);
+};
+
+exports.addDeviceStatuses = async (device_id, statuses) => {
+  if (!statuses || statuses.length === 0) return;
+  const sql = 'INSERT INTO Device_Status (device_id, status_value, status_label) VALUES ?';
+  const values = statuses.map(s => [device_id, s.value, s.label]);
+  await db.query(sql, [values]);
 };

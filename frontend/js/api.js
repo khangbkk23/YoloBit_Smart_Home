@@ -80,11 +80,24 @@ const ApiService = {
 
   getDevices: async () => ApiService._get('/devices'),
 
-  addComponent: async (device_id, name, feed_id, description) => {
+  addComponent: async (device_id, name, feed_id, description, statuses) => {
     const res = await fetch(`${API_URL}/device/component`, {
       method: "POST",
       headers: ApiService._json(),
-      body: JSON.stringify({ device_id, name, feed_id, description })
+      body: JSON.stringify({ device_id, name, feed_id, description, statuses })
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  recognizeFace: async (blob) => {
+    const formData = new FormData();
+    formData.append("file", blob, "webcam.jpg");
+
+    // Gọi API authenticate ở Backend Node.js
+    const res = await fetch(`${API_URL}/authenticate`, {
+      method: "POST",
+      body: formData // Gửi lên Backend (port 5000), sau đó Backend sẽ forward sang AI Service
     });
     const data = await res.json();
     return { status: res.status, ok: res.ok, data };

@@ -67,7 +67,7 @@ BEGIN
         SELECT content INTO v_last_warning
         FROM Warning
         WHERE object_id = NEW.object_id
-        ORDER BY id DESC 
+        ORDER BY id_warning DESC 
         LIMIT 1;
 
         -- Chỉ ghi log vào bảng Warning nếu:
@@ -102,18 +102,20 @@ BEGIN
         -- Ép kiểu giá trị thành số thực
         SET v_float_value = CAST(NEW.value AS FLOAT);
 
-        -- Lấy unit từ bản ghi quan trắc gần đây nhất của đối tượng này (nếu có)
+        -- Lấy unit từ bản ghi quan trắc gần đây nhất của đối tượng này
         SELECT unit INTO v_don_vi 
         FROM Object_data 
         WHERE object_id = v_doi_tuong_id 
         ORDER BY updated_at DESC 
         LIMIT 1;
 
+        -- [PHẦN SỬA LỖI] Nếu không tìm thấy unit cũ, gán giá trị mặc định để không bị Trigger 1 chặn
+        IF v_don_vi IS NULL OR TRIM(v_don_vi) = '' THEN
+            SET v_don_vi = 'N/A'; -- Bạn có thể đổi 'N/A' thành đơn vị mặc định tùy ý
+        END IF;
+
         -- Insert thẳng vào log dữ liệu quan trắc
         INSERT INTO Object_data (value, unit, object_id, updated_at)
         VALUES (v_float_value, v_don_vi, v_doi_tuong_id, NEW.created_at);
     END IF;
 END $$
-
-DELIMITER ;
-

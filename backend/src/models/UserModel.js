@@ -14,3 +14,9 @@ exports.findByUsername = async (username) => {
   const [rows] = await db.query(sql, [username]);
   return rows[0];
 };
+// Find by Fullname (for Face Recognition check)
+exports.findByFullname = async (fullname) => {
+  const sql = 'SELECT * FROM User WHERE fullname = ?';
+  const [rows] = await db.query(sql, [fullname]);
+  return rows[0];
+};

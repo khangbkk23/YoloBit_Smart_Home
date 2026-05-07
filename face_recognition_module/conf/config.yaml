@@ -23,7 +23,7 @@ embedding:
 inference:
   similarity_metric: cosine
   temporal_smoothing: 0.7
-  threshold: 0.75
+  threshold: 0.6
   tracking_distance_threshold: 50
   unknown_threshold: 0.5
 model:

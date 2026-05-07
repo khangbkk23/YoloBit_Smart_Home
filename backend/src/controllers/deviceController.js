@@ -4,8 +4,8 @@ const DeviceModel = require('../models/DeviceModel');
 const content_map = {
   "ON": "Bật",
   "OFF": "Tắt",
-  "OPEN": "Mở cửa",
-  "CLOSE": "Đóng cửa",
+  "A": "Mở cửa",
+  "C": "Đóng cửa",
   "RED": "Đổi màu Đỏ",
   "BLUE": "Đổi màu Xanh dương",
   "GREEN": "Đổi màu Xanh lá",
@@ -23,11 +23,6 @@ exports.controlLed = async (req, res) => {
     const { device_id, value, trigger_by } = req.body;
     const valUpper = value.toUpperCase();
 
-    const allowedValues = ['ON', 'OFF', 'OPEN', 'CLOSE', 'RED', 'BLUE', 'GREEN', 'YELLOW'];
-    if (!allowedValues.includes(valUpper)) {
-      return res.status(400).json({ detail: "Giá trị không hợp lệ" });
-    }
-
     if (!['Manual', 'Voice', 'Face'].includes(trigger_by)) {
       return res.status(400).json({ detail: "Trigger không hợp lệ" });
     }
@@ -37,7 +32,39 @@ exports.controlLed = async (req, res) => {
       return res.status(404).json({ detail: `Không tìm thấy thiết bị '${device_id}'` });
     }
 
+    let action_label = content_map[valUpper] || valUpper;
+
+    // Validate value against dynamic statuses if they exist
+    if (device.statuses && device.statuses.length > 0) {
+      const st = device.statuses.find(s => s.value.toUpperCase() === valUpper);
+      if (!st) {
+        return res.status(400).json({ detail: "Giá trị điều khiển không hợp lệ cho thiết bị này" });
+      }
+      action_label = st.label; // Use custom label for logging
+    } else {
+      // Fallback for devices without dynamic statuses
+      const allowedValues = ['ON', 'OFF', 'OPEN', 'CLOSE', 'RED', 'BLUE', 'GREEN', 'YELLOW'];
+      if (!allowedValues.includes(valUpper)) {
+        return res.status(400).json({ detail: "Giá trị không hợp lệ" });
+      }
+    }
+
     const aio_feed = device.feed_id;
+    const device_name = device.Name;
+    const prevStatus = (device.status || 'OFF').toUpperCase();
+    const isOff = (s) => s === 'OFF' || s === '0' || s === 'CLOSE';
+
+    let logMessage = "";
+    if (isOff(prevStatus) && !isOff(valUpper)) {
+      logMessage = `Bật ${device_name.toLowerCase()}`;
+    } else if (!isOff(prevStatus) && isOff(valUpper)) {
+      logMessage = `Tắt ${device_name.toLowerCase()}`;
+    } else if (!isOff(prevStatus) && !isOff(valUpper) && prevStatus !== valUpper) {
+      logMessage = `Chuyển trạng thái qua ${action_label} ${device_name.toLowerCase()}`;
+    } else {
+      logMessage = `${action_label} ${device_name.toLowerCase()}`;
+    }
+    const finalLog = logMessage + " " + trigger_by_map[trigger_by];
 
     // send command to Adafruit
     const AIO_BASE = `https://io.adafruit.com/api/v2/${process.env.AIO_USERNAME}/feeds`;
@@ -48,19 +75,18 @@ exports.controlLed = async (req, res) => {
       });
     } catch (aioe) {
       console.warn("Lỗi kết nối Adafruit IO: ", aioe.message);
-      // For development, we might just continue or return error. Let's return error.
       return res.status(502).json({ detail: "Lỗi kết nối Adafruit IO" });
     }
 
     // update status & log to database
     try {
       await DeviceModel.updateStatus(device_id, valUpper);
-      await DeviceModel.logAction(req.user.user_id, device_id, (content_map[valUpper] || valUpper) + " " + trigger_by_map[trigger_by]);
+      await DeviceModel.logAction(req.user.user_id, device_id, finalLog);
     } catch (dbe) {
       console.warn("Lỗi lưu DB: ", dbe);
     }
 
-    res.json({ success: true, device_id, value: (content_map[valUpper] || valUpper) + " " + trigger_by_map[trigger_by] });
+    res.json({ success: true, device_id, value: finalLog });
   } catch (err) {
     res.status(500).json({ detail: err.message });
   }
@@ -108,7 +134,7 @@ exports.getDevices = async (req, res) => {
 
 exports.addComponent = async (req, res) => {
   try {
-    const { device_id, name, feed_id, description } = req.body;
+    const { device_id, name, feed_id, description, statuses } = req.body;
     if (!device_id || !name || !feed_id) {
       return res.status(400).json({ detail: "Vui lòng cung cấp đủ device_id, name, feed_id" });
     }
@@ -124,6 +150,9 @@ exports.addComponent = async (req, res) => {
     }
 
     await DeviceModel.addDevice(device_id, name, feed_id, description);
+    if (statuses && Array.isArray(statuses)) {
+      await DeviceModel.addDeviceStatuses(device_id, statuses);
+    }
 
     // Gửi lệnh OFF mặc định lên Adafruit IO khi thêm mới
     try {

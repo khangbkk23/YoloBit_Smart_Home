@@ -42,7 +42,16 @@ CREATE TABLE Device (
     FOREIGN KEY (feed_id) REFERENCES Feed(id_feed) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 4. Tạo bảng Đối tượng quan trắc
+-- 4. Tạo bảng Trạng thái thiết bị (Thực thể con của Device)
+CREATE TABLE Device_Status (
+    id_status INT AUTO_INCREMENT PRIMARY KEY,
+    device_id VARCHAR(255) NOT NULL,
+    status_value VARCHAR(50) NOT NULL, -- Giá trị thực tế điều khiển (ví dụ: red, black, 0, 30, OPEN, CLOSE)
+    status_label VARCHAR(100),         -- Tên hiển thị UI (ví dụ: Đỏ, Đen (Tắt), Low, High, Mở, Đóng)
+    FOREIGN KEY (device_id) REFERENCES Device(id_device) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Tạo bảng Đối tượng quan trắc
 CREATE TABLE Object_observe (
     id_object_observe VARCHAR(255) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -54,7 +63,7 @@ CREATE TABLE Object_observe (
     FOREIGN KEY (feed_id) REFERENCES Feed(id_feed) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 5. Tạo bảng Dữ liệu quan trắc (Lưu trữ log từ sensor)
+-- 6. Tạo bảng Dữ liệu quan trắc (Lưu trữ log từ sensor)
 CREATE TABLE Object_data (
     id_object_data INT AUTO_INCREMENT PRIMARY KEY,
     value FLOAT,
@@ -64,7 +73,7 @@ CREATE TABLE Object_data (
     FOREIGN KEY (object_id) REFERENCES Object_observe(id_object_observe) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 6. Tạo bảng Cảnh báo
+-- 7. Tạo bảng Cảnh báo
 CREATE TABLE Warning (
     id_warning INT AUTO_INCREMENT PRIMARY KEY,
     content TEXT,
@@ -75,7 +84,7 @@ CREATE TABLE Warning (
 
 --- CÁC BẢNG TRUNG GIAN (CHO QUAN HỆ N-N) ---
 
--- 7. Bảng Điều khiển (Người dùng -> Thiết bị)
+-- 8. Bảng Điều khiển (Người dùng -> Thiết bị)
 CREATE TABLE Control (
     user_id INT,
     device_id VARCHAR(255),
@@ -86,7 +95,7 @@ CREATE TABLE Control (
     FOREIGN KEY (device_id) REFERENCES Device(id_device)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 8. Bảng Quan sát (Người dùng -> Đối tượng)
+-- 9. Bảng Quan sát (Người dùng -> Đối tượng)
 CREATE TABLE Object_observe_log (
     user_id INT,
     object_id VARCHAR(255),
@@ -95,7 +104,7 @@ CREATE TABLE Object_observe_log (
     FOREIGN KEY (object_id) REFERENCES Object_observe(id_object_observe)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 9. Bảng Nhận cảnh báo (Người dùng -> Cảnh báo)
+-- 10. Bảng Nhận cảnh báo (Người dùng -> Cảnh báo)
 CREATE TABLE Warning_log (
     user_id INT,
     warning_id INT,

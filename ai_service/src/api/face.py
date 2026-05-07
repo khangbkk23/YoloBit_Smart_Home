@@ -20,8 +20,11 @@ async def recognize_face(file: UploadFile = File(...)):
         
     try:
         contents = await file.read()
+        print(f"[DEBUG] Received file: {file.filename}, Size: {len(contents)} bytes, Type: {file.content_type}")
         result = face_service.predict(contents)
+        print(f"[DEBUG] Recognition result: {result.get('status')}, faces: {len(result.get('faces', []))}")
         return result
         
     except Exception as e:
+        print(f"[ERROR] Exception in recognize_face: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")

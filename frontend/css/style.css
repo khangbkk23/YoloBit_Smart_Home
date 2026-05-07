@@ -14,7 +14,7 @@
   --purple: #a78bfa;
   --nav-h: 60px;
   --nav-bottom: 64px;
-  --max-w: 900px;
+  --max-w: 1000px;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -276,10 +276,31 @@ button:active { transform: scale(0.97); }
 }
 .filter-group select:focus { border-color: var(--blue); }
 
-.device-status-card { }
-.device-status-row { display: flex; align-items: center; gap: 16px; }
-.device-status-icon-wrap { font-size: 2.2rem; }
-.device-name { font-size: 1rem; font-weight: 600; color: var(--text-1); margin-bottom: 6px; }
+.device-status-card { 
+  display: flex; 
+  flex-direction: column; 
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.device-status-row { 
+  display: flex; 
+  flex-direction: row;
+  align-items: center; 
+  gap: 20px;
+  width: 100%;
+}
+.device-status-icon-wrap { font-size: 2.8rem; flex-shrink: 0; }
+.device-name { font-size: 1.05rem; font-weight: 600; color: var(--text-1); margin-bottom: 4px; }
+
+.device-control-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 20px;
+  align-items: stretch;
+}
+@media (max-width: 800px) {
+  .device-control-grid { grid-template-columns: 1fr; }
+}
 
 .trigger-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .trigger-tab {
