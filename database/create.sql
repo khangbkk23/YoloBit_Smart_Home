@@ -1,14 +1,18 @@
 -- Tạo database
-DROP DATABASE IF EXISTS yolohome;
-CREATE DATABASE yolohome;
-use yolohome;
+DROP DATABASE IF EXISTS yolohome2;
+CREATE DATABASE yolohome2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+use yolohome2;
+
+-- Đảm bảo session hiện tại dùng utf8mb4
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
 
 
 -- 1. Tạo bảng Feed (Bảng cha/gốc cho thiết bị và đối tượng)
 CREATE TABLE Feed (
     id_feed VARCHAR(255) PRIMARY KEY,
     name VARCHAR(255) NOT NULL
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Tạo bảng Feed_Value lưu các dữ liệu từ Adafruit gửi lên
 CREATE TABLE Feed_Value (
@@ -17,7 +21,7 @@ CREATE TABLE Feed_Value (
     value VARCHAR(255) NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (ID_Feed) REFERENCES Feed(id_feed) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Tạo bảng Người dùng
 CREATE TABLE User (
@@ -26,7 +30,7 @@ CREATE TABLE User (
     username VARCHAR(100) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     role VARCHAR(50)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 3. Tạo bảng Thiết bị
 CREATE TABLE Device (
@@ -36,7 +40,7 @@ CREATE TABLE Device (
     status VARCHAR(50),
     feed_id VARCHAR(255) UNIQUE, -- 1-1 với Feed
     FOREIGN KEY (feed_id) REFERENCES Feed(id_feed) ON DELETE SET NULL
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 4. Tạo bảng Đối tượng quan trắc
 CREATE TABLE Object_observe (
@@ -45,9 +49,10 @@ CREATE TABLE Object_observe (
     description TEXT,
     upper_limit FLOAT,
     lower_limit FLOAT,
+    unit VARCHAR(50),
     feed_id VARCHAR(255) UNIQUE, -- 1-1 với Feed
     FOREIGN KEY (feed_id) REFERENCES Feed(id_feed) ON DELETE SET NULL
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. Tạo bảng Dữ liệu quan trắc (Lưu trữ log từ sensor)
 CREATE TABLE Object_data (
@@ -57,7 +62,7 @@ CREATE TABLE Object_data (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     object_id VARCHAR(255),
     FOREIGN KEY (object_id) REFERENCES Object_observe(id_object_observe) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 6. Tạo bảng Cảnh báo
 CREATE TABLE Warning (
@@ -66,7 +71,7 @@ CREATE TABLE Warning (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     object_id VARCHAR(255),
     FOREIGN KEY (object_id) REFERENCES Object_observe(id_object_observe) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --- CÁC BẢNG TRUNG GIAN (CHO QUAN HỆ N-N) ---
 
@@ -79,7 +84,7 @@ CREATE TABLE Control (
     PRIMARY KEY (user_id, device_id, created_at),
     FOREIGN KEY (user_id) REFERENCES User(id_user),
     FOREIGN KEY (device_id) REFERENCES Device(id_device)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 8. Bảng Quan sát (Người dùng -> Đối tượng)
 CREATE TABLE Object_observe_log (
@@ -88,7 +93,7 @@ CREATE TABLE Object_observe_log (
     PRIMARY KEY (user_id, object_id),
     FOREIGN KEY (user_id) REFERENCES User(id_user),
     FOREIGN KEY (object_id) REFERENCES Object_observe(id_object_observe)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 9. Bảng Nhận cảnh báo (Người dùng -> Cảnh báo)
 CREATE TABLE Warning_log (
@@ -97,5 +102,5 @@ CREATE TABLE Warning_log (
     PRIMARY KEY (user_id, warning_id),
     FOREIGN KEY (user_id) REFERENCES User(id_user),
     FOREIGN KEY (warning_id) REFERENCES Warning(id_warning)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

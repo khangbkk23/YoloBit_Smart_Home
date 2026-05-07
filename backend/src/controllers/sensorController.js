@@ -2,50 +2,29 @@ const SensorModel = require('../models/SensorModel');
 const DeviceModel = require('../models/DeviceModel');
 const { reloadThresholds } = require('../services/adafruitService');
 
-const SENSOR_FEED_MAP = {
-  "bbc-temp": ["TE1", "°C"],
-  "bbc-humi": ["HU1", "%"]
-};
-
-// Lấy realtime data từ database (dữ liệu adafruit lấy ngầm và lưu vào db)
+// Lấy realtime data từ database
 exports.getRealTime = async (req, res) => {
   try {
     const results = {};
 
-    // Lấy cảm biến
-    for (const [feed, [doi_tuong_id]] of Object.entries(SENSOR_FEED_MAP)) {
-      const history = await SensorModel.getHistory(doi_tuong_id, 1);
-      results[feed] = history.length > 0 ? history[0].value : "0";
+    // Get all object observes (sensors) from DB
+    const sensorList = await SensorModel.getAllSensors();
+    for (const s of sensorList) {
+      const history = await SensorModel.getHistory(s.id_object_observe, 1);
+      results[s.feed_id] = history.length > 0 ? history[0].value : "0";
     }
 
-    // Lấy trạng thái đèn
-    const ledStatus = await DeviceModel.getStatus("LED1");
-    results["bbc-led"] = ledStatus || "OFF";
+    // Get all device statuses
+    const devices = await DeviceModel.getAllDevices();
+    devices.forEach(device => {
+      results[device.feed_id] = device.status || "OFF";
+    });
 
     res.json(results);
   } catch (e) {
     res.status(500).json({ detail: "Lỗi đọc dữ liệu database", error: e.message });
   }
 };
-
-
-/*
-Lấy lịch sử dữ liệu
-- GET /api/history/sensor?doi_tuong_id=TE1&limit=50
-- PARAMETERS:
-  - doi_tuong_id: ID của đối tượng cần lấy lịch sử
-  - limit: Số lượng bản ghi cần lấy
-- RETURN:
-  - doi_tuong_id: ID của đối tượng
-  - ten_doi_tuong: Tên của đối tượng
-  - count: Số lượng bản ghi
-  - stats: Thống kê (min, max, avg)
-  - data: Mảng các bản ghi
-    + id: ID của bản ghi
-    + value: Giá trị của bản ghi
-    + don_vi: Đơn vị của bản ghi
-    + created_at: Thời gian tạo bản ghi
-*/
 
 exports.getHistory = async (req, res) => {
   try {

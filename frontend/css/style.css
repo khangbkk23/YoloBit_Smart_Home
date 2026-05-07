@@ -300,13 +300,13 @@ button:active { transform: scale(0.97); }
 .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
 
 .btn-on {
-  padding: 10px 28px; background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff; border: none; border-radius: 10px; font-size: 0.9rem; font-weight: 600;
+  padding: 8px 20px; background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #fff; border: none; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
 }
 .btn-on:hover { opacity: 0.85; }
 .btn-off {
-  padding: 10px 28px; background: linear-gradient(135deg, #ef4444, #dc2626);
-  color: #fff; border: none; border-radius: 10px; font-size: 0.9rem; font-weight: 600;
+  padding: 8px 20px; background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #fff; border: none; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
 }
 .btn-off:hover { opacity: 0.85; }
 
@@ -382,5 +382,64 @@ button:active { transform: scale(0.97); }
 .chart-wrap { height: 240px; position: relative; }
 .chart-wrap canvas { width: 100% !important; height: 100% !important; }
 
-/* ── Footer ── */
-footer { display: none; }
+/* ── Modals ── */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+  display: flex; justify-content: center; align-items: center;
+  z-index: 1000; padding: 16px;
+}
+.modal-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 16px; width: 100%; max-width: 400px;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.modal-header {
+  padding: 18px 22px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.modal-header h3 { font-size: 1.1rem; color: var(--text-1); font-weight: 600; }
+.btn-close {
+  background: none; border: none; color: var(--text-3);
+  font-size: 1.5rem; cursor: pointer; line-height: 1;
+}
+.btn-close:hover { color: var(--red); }
+.modal-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.modal-footer {
+  padding: 16px 22px; border-top: 1px solid var(--border);
+  display: flex; justify-content: flex-end; gap: 10px; background: var(--bg-card2);
+}
+.btn-secondary {
+  padding: 10px 18px; border-radius: 10px; background: transparent;
+  border: 1px solid var(--border); color: var(--text-2); cursor: pointer;
+  font-weight: 600;
+}
+.btn-secondary:hover { background: var(--bg-card); color: var(--text-1); }
+
+/* Face Scan UI */
+.face-scan-container {
+  position: relative; width: 200px; height: 200px; margin: 0 auto;
+  border: 2px dashed var(--border); border-radius: 50%;
+  overflow: hidden; display: flex; justify-content: center; align-items: center;
+  background: rgba(56, 189, 248, 0.05);
+}
+.scan-line {
+  position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+  background: var(--blue); box-shadow: 0 0 10px var(--blue);
+  animation: scan 2s linear infinite alternate;
+}
+@keyframes scan {
+  0% { top: 0; }
+  100% { top: 100%; }
+}
+
+/* Dynamic control buttons */
+.btn-color {
+  padding: 10px 20px; color: #fff; border: none; border-radius: 10px; font-weight: 600;
+}
+.btn-color.red { background: var(--red); }
+.btn-color.blue { background: var(--blue); }
+.btn-color.green { background: var(--green); }
+.btn-color.yellow { background: var(--yellow); color: #000; }
+.btn-color:hover { opacity: 0.85; filter: brightness(1.1); }
+

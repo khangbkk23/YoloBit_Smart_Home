@@ -29,3 +29,9 @@ exports.updateThresholds = async (doi_tuong_id, upper, lower) => {
   const sql = `UPDATE Object_observe SET upper_limit = ?, lower_limit = ? WHERE id_object_observe = ?`;
   await db.query(sql, [upper, lower, doi_tuong_id]);
 };
+
+exports.getAllSensors = async () => {
+  const sql = `SELECT id_object_observe, name, feed_id, upper_limit, lower_limit, unit FROM Object_observe WHERE feed_id IS NOT NULL`;
+  const [rows] = await db.query(sql);
+  return rows;
+};

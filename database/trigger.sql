@@ -1,4 +1,6 @@
-use yolohome;
+use yolohome2;
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
 
 DELIMITER $$
 
@@ -26,6 +28,10 @@ BEGIN
     DECLARE v_nguong_tren   FLOAT;
     DECLARE v_nguong_duoi   FLOAT;
     DECLARE v_ten_doi_tuong VARCHAR(255);
+    
+    -- Biến tạm để lưu nội dung cảnh báo
+    DECLARE v_new_warning   VARCHAR(255);
+    DECLARE v_last_warning  VARCHAR(255);
 
     -- Lấy ngưỡng và tên đối tượng từ bảng Object_observe
     SELECT upper_limit, lower_limit, name
@@ -33,31 +39,47 @@ BEGIN
     FROM   Object_observe
     WHERE  id_object_observe = NEW.object_id;
 
+    -- Khởi tạo mặc định là NULL
+    SET v_new_warning = NULL;
+
     -- Kiểm tra vượt ngưỡng trên
     IF v_nguong_tren IS NOT NULL AND NEW.value > v_nguong_tren THEN
-        INSERT INTO Warning (content, object_id)
-        VALUES (
-            CONCAT(
-                'CẢNH BÁO CAO: ', v_ten_doi_tuong,
-                ' đang ở mức ', NEW.value, ' ', NEW.unit,
-                ' — vượt ngưỡng trên (', v_nguong_tren, ' ', NEW.unit, ')'
-            ),
-            NEW.object_id
+        SET v_new_warning = CONCAT(
+            'CẢNH BÁO CAO: ', v_ten_doi_tuong,
+            ' đang ở mức ', NEW.value, ' ', NEW.unit,
+            ' — vượt ngưỡng trên (', v_nguong_tren, ' ', NEW.unit, ')'
+        );
+        
+    -- Kiểm tra xuống dưới ngưỡng dưới
+    ELSEIF v_nguong_duoi IS NOT NULL AND NEW.value < v_nguong_duoi THEN
+        SET v_new_warning = CONCAT(
+            'CẢNH BÁO THẤP: ', v_ten_doi_tuong,
+            ' đang ở mức ', NEW.value, ' ', NEW.unit,
+            ' — xuống dưới ngưỡng (', v_nguong_duoi, ' ', NEW.unit, ')'
         );
     END IF;
 
-    -- Kiểm tra xuống dưới ngưỡng dưới
-    IF v_nguong_duoi IS NOT NULL AND NEW.value < v_nguong_duoi THEN
-        INSERT INTO Warning (content, object_id)
-        VALUES (
-            CONCAT(
-                'CẢNH BÁO THẤP: ', v_ten_doi_tuong,
-                ' đang ở mức ', NEW.value, ' ', NEW.unit,
-                ' — xuống dưới ngưỡng (', v_nguong_duoi, ' ', NEW.unit, ')'
-            ),
-            NEW.object_id
-        );
+    -- Nếu phát hiện giá trị vượt ngưỡng (v_new_warning có dữ liệu)
+    IF v_new_warning IS NOT NULL THEN
+    
+        -- Lấy ra nội dung cảnh báo MỚI NHẤT của đúng thiết bị này từ bảng Warning
+        -- (Lưu ý: Nếu bảng Warning không có cột 'id' tự tăng, hãy đổi thành ORDER BY created_at DESC)
+        SELECT content INTO v_last_warning
+        FROM Warning
+        WHERE object_id = NEW.object_id
+        ORDER BY id DESC 
+        LIMIT 1;
+
+        -- Chỉ ghi log vào bảng Warning nếu:
+        -- 1. Chưa từng có cảnh báo nào trước đó (v_last_warning IS NULL)
+        -- 2. Hoặc nội dung cảnh báo mới khác hoàn toàn cảnh báo cũ (nghĩa là NEW.value đã thay đổi)
+        IF v_last_warning IS NULL OR v_last_warning != v_new_warning THEN
+            INSERT INTO Warning (content, object_id)
+            VALUES (v_new_warning, NEW.object_id);
+        END IF;
+        
     END IF;
+    
 END$$
 
 -- TRIGGER 3: AFTER INSERT on Feed_Value

@@ -21,8 +21,43 @@ exports.getHistory = async (device_id, limit) => {
   return rows;
 };
 
+exports.getAllHistory = async (limit) => {
+  const sql = `SELECT dk.content, dk.created_at, nd.fullname AS ten_nguoi_dung, nd.username, dk.device_id
+               FROM Control dk
+               JOIN User nd ON dk.user_id = nd.id_user
+               ORDER BY dk.created_at DESC
+               LIMIT ?`;
+  const [rows] = await db.query(sql, [parseInt(limit)]);
+  return rows;
+};
+
 exports.getStatus = async (device_id) => {
   const sql = 'SELECT status FROM Device WHERE id_device = ?';
   const [rows] = await db.query(sql, [device_id]);
   return rows.length > 0 ? rows[0].status : null;
+};
+
+exports.getDeviceById = async (device_id) => {
+  const sql = 'SELECT * FROM Device WHERE id_device = ?';
+  const [rows] = await db.query(sql, [device_id]);
+  return rows.length > 0 ? rows[0] : null;
+};
+
+exports.getAllDevices = async () => {
+  const sql = 'SELECT * FROM Device';
+  const [rows] = await db.query(sql);
+  return rows;
+};
+
+exports.addDevice = async (id_device, name, feed_id, description) => {
+  // Add to Feed first if not exists
+  const checkFeed = 'SELECT * FROM Feed WHERE id_feed = ?';
+  const [feedRows] = await db.query(checkFeed, [feed_id]);
+  if (feedRows.length === 0) {
+    const insertFeed = 'INSERT INTO Feed (id_feed, name) VALUES (?, ?)';
+    await db.query(insertFeed, [feed_id, name]);
+  }
+
+  const insertDevice = 'INSERT INTO Device (id_device, Name, description, status, feed_id) VALUES (?, ?, ?, ?, ?)';
+  await db.query(insertDevice, [id_device, name, description || 'Added dynamically', 'OFF', feed_id]);
 };
