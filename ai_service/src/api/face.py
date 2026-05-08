@@ -28,7 +28,7 @@ async def recognize_face(file: UploadFile = File(...)):
 
 @router.post("/register")
 async def register_new_face(
-    name: str = Form(..., description="full_name of new user"),
+    full_name: str = Form(..., description="full_name of new user"),
     files: List[UploadFile] = File(..., description="Image lists")
 ):
     if face_service is None:
@@ -47,7 +47,7 @@ async def register_new_face(
         raise HTTPException(status_code=400, detail="Invalid file formats.")
 
     try:
-        result = face_service.register(name, images_bytes)
+        result = face_service.register(full_name, images_bytes)
         
         if result["status"] == "error":
             raise HTTPException(status_code=400, detail=result["message"])
