@@ -17,10 +17,10 @@ BEGIN
 END$$
 
 
--- TRIGGER 2: AFTER INSERT on Object_data
--- Mục đích: Tự động tạo cảnh báo (Warning) khi giá trị vượt ngưỡng
---   Vượt upper_limit → cảnh báo quá cao
---   Dưới lower_limit → cảnh báo quá thấp
+DROP TRIGGER IF EXISTS after_insert_du_lieu_canh_bao;
+
+DELIMITER $$
+
 CREATE TRIGGER after_insert_du_lieu_canh_bao
 AFTER INSERT ON Object_data
 FOR EACH ROW
@@ -29,9 +29,10 @@ BEGIN
     DECLARE v_nguong_duoi   FLOAT;
     DECLARE v_ten_doi_tuong VARCHAR(255);
     
-    -- Biến tạm để lưu nội dung cảnh báo
+    -- Biến tạm để lưu nội dung cảnh báo/thông báo
     DECLARE v_new_warning   VARCHAR(255);
     DECLARE v_last_warning  VARCHAR(255);
+    DECLARE v_is_normal     BOOLEAN DEFAULT FALSE;
 
     -- Lấy ngưỡng và tên đối tượng từ bảng Object_observe
     SELECT upper_limit, lower_limit, name
@@ -39,10 +40,16 @@ BEGIN
     FROM   Object_observe
     WHERE  id_object_observe = NEW.object_id;
 
-    -- Khởi tạo mặc định là NULL
-    SET v_new_warning = NULL;
+    -- DỜI BƯỚC NÀY LÊN TRÊN:
+    -- Lấy ra nội dung log MỚI NHẤT của thiết bị này từ bảng Warning
+    -- để làm cơ sở so sánh trạng thái trước khi quyết định ghi log mới
+    SELECT content INTO v_last_warning
+    FROM Warning
+    WHERE object_id = NEW.object_id
+    ORDER BY id_warning DESC 
+    LIMIT 1;
 
-    -- Kiểm tra vượt ngưỡng trên
+    -- 1. Kiểm tra vượt ngưỡng trên
     IF v_nguong_tren IS NOT NULL AND NEW.value > v_nguong_tren THEN
         SET v_new_warning = CONCAT(
             'CẢNH BÁO CAO: ', v_ten_doi_tuong,
@@ -50,37 +57,45 @@ BEGIN
             ' — vượt ngưỡng trên (', v_nguong_tren, ' ', NEW.unit, ')'
         );
         
-    -- Kiểm tra xuống dưới ngưỡng dưới
+    -- 2. Kiểm tra xuống dưới ngưỡng dưới
     ELSEIF v_nguong_duoi IS NOT NULL AND NEW.value < v_nguong_duoi THEN
         SET v_new_warning = CONCAT(
             'CẢNH BÁO THẤP: ', v_ten_doi_tuong,
             ' đang ở mức ', NEW.value, ' ', NEW.unit,
             ' — xuống dưới ngưỡng (', v_nguong_duoi, ' ', NEW.unit, ')'
         );
+        
+    -- 3. Trường hợp dữ liệu bình thường (nằm trong khoảng an toàn)
+    ELSE
+        SET v_is_normal = TRUE;
+        SET v_new_warning = CONCAT(
+            'THÔNG BÁO: ', v_ten_doi_tuong, 
+            ' đã trở lại mức bình thường (', NEW.value, ' ', NEW.unit, ')'
+        );
     END IF;
 
-    -- Nếu phát hiện giá trị vượt ngưỡng (v_new_warning có dữ liệu)
-    IF v_new_warning IS NOT NULL THEN
-    
-        -- Lấy ra nội dung cảnh báo MỚI NHẤT của đúng thiết bị này từ bảng Warning
-        -- (Lưu ý: Nếu bảng Warning không có cột 'id' tự tăng, hãy đổi thành ORDER BY created_at DESC)
-        SELECT content INTO v_last_warning
-        FROM Warning
-        WHERE object_id = NEW.object_id
-        ORDER BY id_warning DESC 
-        LIMIT 1;
-
-        -- Chỉ ghi log vào bảng Warning nếu:
-        -- 1. Chưa từng có cảnh báo nào trước đó (v_last_warning IS NULL)
-        -- 2. Hoặc nội dung cảnh báo mới khác hoàn toàn cảnh báo cũ (nghĩa là NEW.value đã thay đổi)
+    -- XỬ LÝ GHI LOG VÀO BẢNG WARNING
+    IF v_is_normal = FALSE THEN
+        -- Trường hợp có CẢNH BÁO (Cao/Thấp): 
+        -- Chỉ ghi nếu chưa có log nào, hoặc chuỗi cảnh báo mới khác chuỗi cảnh báo cũ (tránh spam)
         IF v_last_warning IS NULL OR v_last_warning != v_new_warning THEN
             INSERT INTO Warning (content, object_id)
             VALUES (v_new_warning, NEW.object_id);
         END IF;
         
+    ELSE
+        -- Trường hợp BÌNH THƯỜNG:
+        -- Chỉ ghi log "trở lại bình thường" nếu trạng thái ngay trước đó LÀ MỘT CẢNH BÁO.
+        -- Bằng cách check xem log cũ có bắt đầu bằng chữ 'CẢNH BÁO' hay không.
+        IF v_last_warning IS NOT NULL AND v_last_warning LIKE 'CẢNH BÁO%' THEN
+            INSERT INTO Warning (content, object_id)
+            VALUES (v_new_warning, NEW.object_id);
+        END IF;
     END IF;
     
 END$$
+
+DELIMITER ;
 
 -- TRIGGER 3: AFTER INSERT on Feed_Value
 CREATE TRIGGER after_feed_value_insert

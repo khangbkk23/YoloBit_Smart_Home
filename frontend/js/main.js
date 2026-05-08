@@ -232,46 +232,47 @@ function renderDeviceButtons(dev) {
       </button>`;
       triggerTabs.style.display = 'none';
       hintEl.classList.add('hidden');
-    } else if (isFan || isNeo) {
-      const isOff = status === 'OFF' || status === '0' || status === '#000000' || status === 'BLACK';
-      const onVal = isFan ? '60' : (dev.statuses.some(s => s.value === '#FF0000') ? '#FF0000' : 'RED');
-      const offVal = isFan ? '0' : (dev.statuses.some(s => s.value === '#000000') ? '#000000' : 'OFF');
+    } else {
+      // Logic Toggle + Filter chung cho tất cả thiết bị không phải Cửa
+      const offStatus = dev.statuses.find(s => ['OFF', '0', '#000000', 'BLACK'].includes(s.value.toUpperCase()));
+      const offVal = offStatus ? offStatus.value : 'OFF';
+      const isOff = status === offVal.toUpperCase() || status === 'OFF' || status === '0' || status === '#000000' || status === 'BLACK';
+
+      // Tìm giá trị Bật mặc định (ưu tiên Normal cho quạt, Red cho đèn, hoặc giá trị đầu tiên không phải OFF)
+      let onVal = 'ON';
+      if (isFan) onVal = '60';
+      else if (isNeo) onVal = dev.statuses.some(s => s.value === '#FF0000') ? '#FF0000' : 'RED';
+      else {
+        const firstOn = dev.statuses.find(s => s.value !== offVal);
+        if (firstOn) onVal = firstOn.value;
+      }
 
       html = `<div style="display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%;">`;
       html += `<button class="${isOff ? 'btn-on' : 'btn-off'}" onclick="controlDevice('${isOff ? onVal : offVal}')">
         ${isOff ? 'Bật thiết bị' : 'Tắt thiết bị'}
       </button>`;
 
-      if (!isOff) {
+      // Chỉ hiện Filter nếu đang Bật và có nhiều hơn 1 trạng thái Bật
+      const onStatuses = dev.statuses.filter(s => s.value !== offVal);
+      if (!isOff && onStatuses.length > 1) {
         html += `<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; background: #1e293b; padding: 0.5rem; border-radius: 8px; width: 100%;">`;
-        dev.statuses.forEach(s => {
-          if (s.value !== offVal) {
-            let activeStyle = '';
-            if (status === s.value) {
-              activeStyle = 'background: var(--blue); color: #fff; box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);';
-            } else {
-              activeStyle = 'background: #334155; color: #cbd5e1;';
-              // Add colors for Neo buttons
-              if (s.value === '#FF0000' || s.value === 'RED') activeStyle = 'background: #451a1e; color: var(--red);';
-              if (s.value === '#00FF00' || s.value === 'GREEN') activeStyle = 'background: #163321; color: var(--green);';
-              if (s.value === '#0000FF' || s.value === 'BLUE') activeStyle = 'background: #172a4d; color: var(--blue);';
-              if (s.value === '#FFFF00' || s.value === 'YELLOW') activeStyle = 'background: #423616; color: var(--yellow);';
-            }
-            html += `<button style="padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; transition: all 0.2s; ${activeStyle}" onclick="controlDevice('${s.value}')">${s.label}</button>`;
+        onStatuses.forEach(s => {
+          let activeStyle = '';
+          if (status === s.value.toUpperCase()) {
+            activeStyle = 'background: var(--blue); color: #fff; box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);';
+          } else {
+            activeStyle = 'background: #334155; color: #cbd5e1;';
+            // Màu sắc đặc trưng cho đèn NEO
+            // if (s.value === '#FF0000' || s.value === 'RED') activeStyle = 'background: #451a1e; color: var(--red);';
+            // if (s.value === '#00FF00' || s.value === 'GREEN') activeStyle = 'background: #163321; color: var(--green);';
+            // if (s.value === '#0000FF' || s.value === 'BLUE') activeStyle = 'background: #172a4d; color: var(--blue);';
+            // if (s.value === '#FFFF00' || s.value === 'YELLOW') activeStyle = 'background: #423616; color: var(--yellow);';
           }
+          html += `<button style="padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; transition: all 0.2s; ${activeStyle}" onclick="controlDevice('${s.value}')">${s.label}</button>`;
         });
         html += `</div>`;
       }
       html += `</div>`;
-      if (state.trigger === 'Face') selectTrigger(manualTab);
-    } else {
-      dev.statuses.forEach(s => {
-        let btnClass = 'btn-primary';
-        if (s.value === 'OFF' || s.value === '0') btnClass = 'btn-off';
-        else if (status === s.value) btnClass = 'btn-on'; // Highlight active state if possible
-
-        html += `<button class="${btnClass}" style="margin: 0.25rem;" onclick="controlDevice('${s.value}')">${s.label}</button>`;
-      });
       if (state.trigger === 'Face') selectTrigger(manualTab);
     }
   } else {
