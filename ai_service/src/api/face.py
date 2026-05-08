@@ -25,3 +25,34 @@ async def recognize_face(file: UploadFile = File(...)):
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+@router.post("/register")
+async def register_new_face(
+    name: str = Form(..., description="full_name of new user"),
+    files: List[UploadFile] = File(..., description="Image lists")
+):
+    if face_service is None:
+        raise HTTPException(status_code=503, detail="AI Service is currently unavailable.")
+
+    if not files:
+        raise HTTPException(status_code=400, detail="Must provide at least 1 image.")
+
+    images_bytes = []
+    for file in files:
+        if file.content_type.startswith("image/"):
+            contents = await file.read()
+            images_bytes.append(contents)
+
+    if not images_bytes:
+        raise HTTPException(status_code=400, detail="Invalid file formats.")
+
+    try:
+        result = face_service.register(name, images_bytes)
+        
+        if result["status"] == "error":
+            raise HTTPException(status_code=400, detail=result["message"])
+            
+        return result
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal registration error: {str(e)}")
