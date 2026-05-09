@@ -41,7 +41,7 @@ class FaceRecognitionService:
         ).eval().to(self.device)
         
         self.img_size = self.cfg['data']['img_size']
-        self.threshold = self.cfg.get('inference', {}).get('threshold', 0.6)
+        self.threshold = 0.75
         
         self.mtcnn = MTCNN(
             image_size=self.img_size,
