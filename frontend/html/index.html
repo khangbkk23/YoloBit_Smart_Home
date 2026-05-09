@@ -104,44 +104,73 @@
     <div class="container">
       <div class="page-title">Thiết bị</div>
 
-      <div class="filter-bar">
+      <div class="filter-bar device-filter-row">
         <div class="filter-group">
           <label>Thiết bị</label>
           <select id="device-select" onchange="onDeviceChange()">
             <option value="LED1">Đang tải...</option>
           </select>
         </div>
-        <button class="btn-primary" onclick="openAddComponentModal()">+ Thêm linh kiện</button>
+        <button class="btn-primary btn-add-comp" onclick="openAddComponentModal()">+ Thêm linh kiện</button>
       </div>
 
       <div class="device-control-grid">
-        <div class="card device-status-card">
-        <div class="card-label">Trạng thái hiện tại</div>
-        <div class="device-status-row">
-          <div class="device-status-icon-wrap">💡</div>
-          <div>
-            <div id="device-name-display" class="device-name">LED1 — Phòng khách</div>
-            <span id="device-status-badge" class="badge off">
-              <span class="dot"></span><span id="device-status-text">Đang tắt</span>
-            </span>
+        <div class="device-left-column">
+          <div class="card device-status-card">
+            <div class="card-label">Trạng thái hiện tại</div>
+            <div class="device-status-row">
+              <div class="device-status-icon-wrap">💡</div>
+              <div>
+                <div id="device-name-display" class="device-name">LED1 — Phòng khách</div>
+                <span id="device-status-badge" class="badge off">
+                  <span class="dot"></span><span id="device-status-text">Đang tắt</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card device-control-card">
+            <div class="card-label">Điều khiển thiết bị</div>
+            <div class="trigger-tabs">
+              <button class="trigger-tab active" data-trigger="Manual" onclick="selectTrigger(this)">Thủ công</button>
+              <button class="trigger-tab" data-trigger="Voice" onclick="selectTrigger(this)">Giọng nói</button>
+              <button class="trigger-tab" data-trigger="Face" onclick="selectTrigger(this)">Khuôn mặt</button>
+            </div>
+            <div id="control-hint" class="control-hint hidden"></div>
+            <div id="control-buttons-container" class="btn-group">
+              <!-- Rendered dynamically via JS based on device -->
+            </div>
+            <div id="control-feedback" class="control-feedback"></div>
+          </div>
+        </div>
+
+        <div class="card device-config-card">
+          <div class="card-label">Cấu hình thiết bị</div>
+          <div class="device-config-form">
+            <div class="config-row">
+              <label>Chế độ hoạt động</label>
+              <select id="config-mode" onchange="toggleAutoModeOptions()" style="padding: 0.5rem; border: 1px solid #334155; border-radius: 4px; background: #1e293b; color: #f8fafc;">
+                <option value="none">Không chế độ</option>
+                <option value="timer">Hẹn giờ</option>
+                <option value="auto">Tự động</option>
+              </select>
+            </div>
+            <div id="auto-mode-options" class="config-options">
+              <div class="config-row">
+                <label>Thời gian chờ (giây)</label>
+                <input type="number" id="config-auto-timeout" placeholder="0" min="0" />
+              </div>
+              <div class="config-row">
+                <label id="config-status-label">Trạng thái mặc định</label>
+                <select id="config-default-status">
+                </select>
+              </div>
+            </div>
+            <button class="btn-primary btn-save-config" onclick="saveDeviceConfig()">Lưu cấu hình</button>
+            <div id="config-feedback" class="control-feedback"></div>
           </div>
         </div>
       </div>
-
-      <div class="card">
-        <div class="card-label">Điều khiển thiết bị</div>
-        <div class="trigger-tabs">
-          <button class="trigger-tab active" data-trigger="Manual" onclick="selectTrigger(this)">Thủ công</button>
-          <button class="trigger-tab" data-trigger="Voice" onclick="selectTrigger(this)">Giọng nói</button>
-          <button class="trigger-tab" data-trigger="Face" onclick="selectTrigger(this)">Khuôn mặt</button>
-        </div>
-        <div id="control-hint" class="control-hint hidden"></div>
-        <div id="control-buttons-container" class="btn-group">
-          <!-- Rendered dynamically via JS based on device -->
-        </div>
-        <div id="control-feedback" class="control-feedback"></div>
-      </div>
-    </div>
 
       <div class="card">
         <div class="card-label">Lịch sử điều khiển</div>

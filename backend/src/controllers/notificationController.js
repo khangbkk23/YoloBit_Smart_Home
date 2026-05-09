@@ -1,8 +1,6 @@
 const WarningModel = require('../models/WarningModel');
 const DeviceModel = require('../models/DeviceModel');
 
-const ALL_DEVICES = ['LED1', 'LED2'];
-
 exports.getNotifications = async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit) || 100, 500);
@@ -21,7 +19,7 @@ exports.getNotifications = async (req, res) => {
       content: r.content,
       label: r.device_id,
       username: r.username,
-      controlled_by: r.ten_nguoi_dung,
+      controlled_by: r.fullname,
       created_at: r.created_at
     }));
 

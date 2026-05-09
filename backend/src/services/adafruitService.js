@@ -50,7 +50,7 @@ const connectMqtt = () => {
             const numericVal = parseFloat(value);
             if (!isNaN(numericVal)) {
                 // Nhận dữ liệu mới -> Lưu thẳng vào DB
-                await SensorModel.insertData(numericVal, sensor.unit, sensor.id_object_observe);
+                await SensorModel.insertData(numericVal, sensor.unit, sensor.id_sensor);
                 lastValues[feed_id] = value;
             }
         }
@@ -69,7 +69,7 @@ const pollAdafruit = async () => {
     const AIO_BASE = `https://io.adafruit.com/api/v2/${username}/feeds`;
 
     for (const sensor of SENSORS) {
-        const { feed_id, id_object_observe, unit } = sensor;
+        const { feed_id, id_sensor, unit } = sensor;
         try {
             const resp = await axios.get(`${AIO_BASE}/${feed_id}/data/last`, {
                 headers: { "X-AIO-Key": aioKey },
@@ -81,7 +81,7 @@ const pollAdafruit = async () => {
             if (value != null) {
                 const numericVal = parseFloat(value);
                 if (!isNaN(numericVal)) {
-                    await SensorModel.insertData(numericVal, unit, id_object_observe);
+                    await SensorModel.insertData(numericVal, unit, id_sensor);
                     lastValues[feed_id] = value;
                 }
             }

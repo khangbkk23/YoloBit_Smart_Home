@@ -99,26 +99,30 @@ async function pollSensors() {
     const r = await ApiService.getSensors();
     if (r.status === 401) { doLogout(); return; }
     const d = r.data;
-    const temp = parseFloat(d['bbc-temp'] || 0).toFixed(1);
-    const humi = parseFloat(d['bbc-humi'] || 0).toFixed(1);
+    const tempVal = d['bbc-temp'];
+    const humiVal = d['bbc-humi'];
+    const temp = (tempVal !== undefined && tempVal !== null) ? parseFloat(tempVal).toFixed(1) : '--';
+    const humi = (humiVal !== undefined && humiVal !== null) ? parseFloat(humiVal).toFixed(1) : '--';
 
     setText('home-temp', temp);
     setText('home-humi', humi);
 
     // Default led for home screen if LED1 exists
-    const ledStatus = d['bbc-led1'] || 'OFF';
+    const ledStatus = d['bbc-neo'] || d['bbc-led1'] || 'OFF';
     setLedBadge('home-led-badge', 'home-led', ledStatus);
     setText('home-last-update', 'Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN'));
 
     if (state.page === 'data') {
       const devMap = { 'TEMP': 'bbc-temp', 'HUMI': 'bbc-humi', 'LUX': 'bbc-lux' };
       const feedKey = devMap[state.sensor];
-      if (feedKey && d[feedKey]) {
-        const val = parseFloat(d[feedKey] || 0).toFixed(1);
+      if (feedKey && d[feedKey] !== undefined && d[feedKey] !== null) {
+        const val = parseFloat(d[feedKey]).toFixed(1);
         const unitEl = document.getElementById('data-stat-unit');
         const unit = unitEl ? unitEl.textContent : '';
-        document.getElementById('data-stat-value').innerHTML =
-          `${val} <span class="stat-unit" id="data-stat-unit">${unit}</span>`;
+        const valEl = document.getElementById('data-stat-value');
+        if (valEl) {
+          valEl.innerHTML = `${val} <span class="stat-unit" id="data-stat-unit">${unit}</span>`;
+        }
       }
     }
 
@@ -174,7 +178,7 @@ async function loadDeviceList() {
 
       r.data.devices.forEach((dev, index) => {
         state.devicesMap[dev.id_device] = dev;
-        select.innerHTML += `<option value="${dev.id_device}">${dev.Name} (${dev.id_device})</option>`;
+        select.innerHTML += `<option value="${dev.id_device}">${dev.name} (${dev.id_device})</option>`;
         if (index === 0 && !state.device) state.device = dev.id_device;
       });
 
@@ -238,11 +242,16 @@ function renderDeviceButtons(dev) {
       const offVal = offStatus ? offStatus.value : 'OFF';
       const isOff = status === offVal.toUpperCase() || status === 'OFF' || status === '0' || status === '#000000' || status === 'BLACK';
 
-      // Tìm giá trị Bật mặc định (ưu tiên Normal cho quạt, Red cho đèn, hoặc giá trị đầu tiên không phải OFF)
+      // Tìm giá trị Bật mặc định (ưu tiên status_default từ database/config, sau đó là Normal cho quạt, Red cho đèn, hoặc giá trị đầu tiên không phải OFF)
       let onVal = 'ON';
-      if (isFan) onVal = '60';
-      else if (isNeo) onVal = dev.statuses.some(s => s.value === '#FF0000') ? '#FF0000' : 'RED';
-      else {
+      const currentDefault = (dev.config && dev.config.status_default) || dev.status_default;
+      if (currentDefault && currentDefault !== offVal && !['OFF', 'CLOSE', '0', '#000000', 'BLACK'].includes(currentDefault.toUpperCase())) {
+        onVal = currentDefault;
+      } else if (isFan) {
+        onVal = '60';
+      } else if (isNeo) {
+        onVal = dev.statuses.some(s => s.value === '#FF0000') ? '#FF0000' : 'RED';
+      } else {
         const firstOn = dev.statuses.find(s => s.value !== offVal);
         if (firstOn) onVal = firstOn.value;
       }
@@ -325,6 +334,9 @@ async function loadDevices() {
     }
   } catch { }
 
+  // Load config
+  await loadDeviceConfig();
+
   // Lịch sử
   try {
     const r = await ApiService.getDeviceHistory(state.device, 15);
@@ -341,6 +353,145 @@ async function loadDevices() {
       </tr>`).join('')}</tbody>
     </table>`;
   } catch { }
+}
+
+function toggleAutoModeOptions() {
+  const mode = document.getElementById('config-mode').value;
+  const timeoutInput = document.getElementById('config-auto-timeout');
+  const statusSelect = document.getElementById('config-default-status');
+
+  if (mode === 'none') {
+    timeoutInput.value = 0;
+    timeoutInput.disabled = true;
+    timeoutInput.style.opacity = '0.5';
+  } else {
+    timeoutInput.disabled = false;
+    timeoutInput.style.opacity = '1';
+  }
+
+  const labelEl = document.getElementById('config-status-label');
+  if (mode === 'timer') {
+    labelEl.textContent = 'Trạng thái trở về (khi hết hẹn giờ)';
+  } else {
+    labelEl.textContent = 'Trạng thái mặc định khi bật';
+  }
+
+  // Lọc danh sách trạng thái
+  if (!state.device) return;
+  const dev = state.devicesMap[state.device];
+  if (!dev) return;
+
+  const currentVal = statusSelect.value;
+  statusSelect.innerHTML = '';
+
+  let statusesToShow = [];
+  if (dev.statuses && dev.statuses.length > 0) {
+    if (mode === 'none' || mode === 'auto') {
+      // Chỉ hiển thị trạng thái "BẬT" (không phải OFF/CLOSE)
+      statusesToShow = dev.statuses.filter(s => !['OFF', '0', 'CLOSE', 'C', '#000000', 'BLACK'].includes(s.value.toUpperCase()));
+    } else if (mode === 'timer') {
+      // Chế độ hẹn giờ (timer): Chỉ cho phép trạng thái "TẮT" (OFF/CLOSE) theo yêu cầu cuối cùng
+      statusesToShow = dev.statuses.filter(s => ['OFF', '0', 'CLOSE', 'C', '#000000', 'BLACK'].includes(s.value.toUpperCase()));
+    } else {
+      statusesToShow = dev.statuses;
+    }
+  }
+
+  if (statusesToShow.length === 0) {
+    if (mode === 'none' || mode === 'auto') {
+      statusesToShow = [{ value: 'ON', label: 'ON' }];
+    } else if (mode === 'timer') {
+      statusesToShow = [{ value: 'OFF', label: 'OFF' }];
+    } else {
+      statusesToShow = [{ value: 'ON', label: 'ON' }, { value: 'OFF', label: 'OFF' }];
+    }
+  }
+
+  statusesToShow.forEach(s => {
+    statusSelect.innerHTML += `<option value="${s.value}">${s.label}</option>`;
+  });
+
+  // Giữ lại giá trị đang chọn nếu nó vẫn tồn tại trong danh sách mới
+  const activeValue = (dev.config && mode === 'timer') ? dev.config.default_status : 
+                      (dev.config ? dev.config.status_default : currentVal);
+
+  if (statusesToShow.some(s => s.value === activeValue)) {
+    statusSelect.value = activeValue;
+  } else if (statusesToShow.length > 0) {
+    statusSelect.value = statusesToShow[0].value;
+  }
+}
+
+async function loadDeviceConfig() {
+  if (!state.device) return;
+  const dev = state.devicesMap[state.device];
+  if (!dev) return;
+
+  try {
+    const r = await ApiService.getDeviceConfig(state.device);
+    if (r.ok && r.data) {
+      dev.config = r.data; // Lưu config vào state
+      document.getElementById('config-mode').value = r.data.mode || 'none';
+      document.getElementById('config-auto-timeout').value = r.data.auto_timeout;
+      
+      toggleAutoModeOptions(); // Gọi hàm này để render lại danh sách trạng thái phù hợp với mode và chọn value đúng
+      
+      // Render lại button với config mới nhất để nút "Bật" ưu tiên status_default
+      renderDeviceButtons(dev);
+    }
+  } catch (e) {
+    console.error("Lỗi khi load cấu hình thiết bị", e);
+  }
+}
+
+async function saveDeviceConfig() {
+  const mode = document.getElementById('config-mode').value;
+  let timeoutVal = parseInt(document.getElementById('config-auto-timeout').value) || 0;
+  const selectedVal = document.getElementById('config-default-status').value;
+  const fb = document.getElementById('config-feedback');
+  fb.textContent = '';
+
+  if ((mode === 'timer' || mode === 'auto') && timeoutVal <= 0) {
+    fb.style.color = 'var(--red)';
+    fb.textContent = '✗ Thời gian chờ phải lớn hơn 0';
+    return;
+  }
+  if (mode === 'none') {
+    timeoutVal = 0;
+  }
+
+  const dev = state.devicesMap[state.device];
+  let default_status = dev && dev.config ? dev.config.default_status : 'OFF';
+  let status_default = dev && dev.config ? dev.config.status_default : 'ON';
+
+  if (mode === 'timer') {
+    default_status = selectedVal;
+  } else {
+    status_default = selectedVal;
+    default_status = selectedVal; // Sync cả 2 cho None/Auto
+  }
+
+  try {
+    const r = await ApiService.updateDeviceConfig(state.device, default_status, status_default, mode, timeoutVal);
+    if (r.ok) {
+      fb.style.color = 'var(--green)';
+      fb.textContent = '✓ Lưu cấu hình thành công';
+      if (dev && dev.config) {
+        dev.config.default_status = default_status;
+        dev.config.status_default = status_default;
+        dev.config.mode = mode;
+        dev.config.auto_timeout = timeoutVal;
+        renderDeviceButtons(dev); // Render lại để nút "Bật" nhận status_default mới
+      }
+    } else {
+      fb.style.color = 'var(--red)';
+      fb.textContent = `✗ ${r.data.detail || 'Lỗi lưu cấu hình'}`;
+    }
+  } catch {
+    fb.style.color = 'var(--red)';
+    fb.textContent = '✗ Lỗi kết nối';
+  }
+  setTimeout(() => fb.textContent = '', 3000);
 }
 
 function selectTrigger(btn) {

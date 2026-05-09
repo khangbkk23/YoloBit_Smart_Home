@@ -22,7 +22,7 @@ exports.getHistory = async (device_id, limit) => {
 };
 
 exports.getAllHistory = async (limit) => {
-  const sql = `SELECT dk.content, dk.created_at, nd.fullname AS ten_nguoi_dung, nd.username, dk.device_id
+  const sql = `SELECT dk.content, dk.created_at, nd.fullname, nd.username, dk.device_id
                FROM Control dk
                JOIN User nd ON dk.user_id = nd.id_user
                ORDER BY dk.created_at DESC
@@ -87,4 +87,45 @@ exports.addDeviceStatuses = async (device_id, statuses) => {
   const sql = 'INSERT INTO Device_Status (device_id, status_value, status_label) VALUES ?';
   const values = statuses.map(s => [device_id, s.value, s.label]);
   await db.query(sql, [values]);
+};
+
+exports.getConfig = async (device_id) => {
+  const sql = 'SELECT * FROM Device_Config WHERE device_id = ?';
+  const [rows] = await db.query(sql, [device_id]);
+  return rows.length > 0 ? rows[0] : null;
+};
+
+exports.updateConfig = async (device_id, default_status, mode, auto_timeout) => {
+  const checkSql = 'SELECT * FROM Device_Config WHERE device_id = ?';
+  const [rows] = await db.query(checkSql, [device_id]);
+  if (rows.length > 0) {
+    const updateSql = `
+      UPDATE Device_Config 
+      SET default_status = ?, mode = ?, auto_timeout = ? 
+      WHERE device_id = ?
+    `;
+    await db.query(updateSql, [default_status, mode, auto_timeout, device_id]);
+  } else {
+    const insertSql = `
+      INSERT INTO Device_Config (device_id, default_status, mode, auto_timeout) 
+      VALUES (?, ?, ?, ?)
+    `;
+    await db.query(insertSql, [device_id, default_status, mode, auto_timeout]);
+  }
+};
+
+exports.updateDeviceDefaultStatus = async (device_id, status_default) => {
+  const sql = 'UPDATE Device SET status_default = ? WHERE id_device = ?';
+  await db.query(sql, [status_default, device_id]);
+};
+
+exports.updateMode = async (device_id, mode) => {
+  const sql = 'UPDATE Device_Config SET mode = ? WHERE device_id = ?';
+  await db.query(sql, [mode, device_id]);
+};
+
+exports.getDeviceDefaultStatus = async (device_id) => {
+  const sql = 'SELECT status_default FROM Device WHERE id_device = ?';
+  const [rows] = await db.query(sql, [device_id]);
+  return rows.length > 0 ? rows[0].status_default : 'ON';
 };

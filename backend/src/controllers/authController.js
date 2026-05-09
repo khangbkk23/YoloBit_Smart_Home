@@ -46,22 +46,22 @@ exports.authenticate = async (req, res) => {
       return res.status(400).json({ status: "error", message: "No image file provided" });
     }
 
-    // 1. Gọi sang AI Service qua axios để nhận diện khuôn mặt
+    //Gọi sang AI Service qua axios để nhận diện khuôn mặt
     const aiResponse = await aiService.recognizeFace(req.file.buffer, req.file.originalname);
-    
+
     if (aiResponse.faces && aiResponse.faces.length > 0) {
       console.log(`--- DEBUG: AI Result: ${aiResponse.faces[0].name} (Score: ${aiResponse.faces[0].score})`);
     } else {
       console.log(`--- DEBUG: AI Service returned success but NO FACES found.`);
     }
 
-    // 2. Kiểm tra logic xác thực với Database
+    //Kiểm tra logic xác thực với Database
     if (aiResponse.status === "success" && aiResponse.faces && aiResponse.faces.length > 0) {
       const detectedName = aiResponse.faces[0].name;
 
       if (detectedName !== "Unknown") {
-        // Tìm user trong database có fullname trùng với tên AI nhận diện
-        const user = await UserModel.findByFullname(detectedName);
+        // Tìm user trong database có username trùng với tên AI nhận diện
+        const user = await UserModel.findByUsername(detectedName);
 
         if (user) {
           // Khớp cả AI và Database

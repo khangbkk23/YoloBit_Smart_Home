@@ -7,42 +7,55 @@ INSERT INTO Feed (id_feed, name) VALUES
 ('bbc-humi', 'Độ ẩm'), 
 ('bbc-lux', 'Ánh sáng'),
 ('bbc-fan', 'Quạt mini'),
-('bbc-door', 'Cửa thông minh');
+('bbc-door', 'Cửa thông minh'),
 ('bbc-neo', 'Đèn NEO');
-
--- 1.1. Thêm dữ liệu vào Feed_Value (Dữ liệu giả lập từ Adafruit)
-INSERT INTO Feed_Value (ID, ID_Feed, value, created_at) VALUES 
-('FV001', 'bbc-temp', '0', NOW()),
-('FV002', 'bbc-humi', '0', NOW()),
-('FV003', 'bbc-lux', '0', NOW()),
-('FV005', 'bbc-fan', '0', NOW()),
-('FV006', 'bbc-door', 'CLOSE', NOW()),
-('FV007', 'bbc-neo', '#000000', NOW());
-
 
 -- 2. Thêm Người dùng
 INSERT INTO User (fullname, username, password, role) VALUES 
-('Nguyễn Văn Admin', 'admin', 'admin_123', 'admin'),
-('Trần Thị User', 'user01', 'user_123', 'user');
+('Admin', 'admin', 'admin_123', 'admin'),
+('User1', 'user01', 'user_123', 'user'),
+('Khang', 'Khang', '1234567', 'user'),
+('Bao', 'Bao', '1234567', 'user');
+
 
 -- 3. Thêm Thiết bị
-INSERT INTO Device (id_device, Name, description, status, feed_id) VALUES 
-('LED1', 'Đèn NEO', 'Đèn LED nhiều màu', 'OFF', 'bbc-neo'),
-('FAN1', 'Quạt mini', 'Quạt làm mát', 'OFF', 'bbc-fan'),
-('DOOR1', 'Cửa thông minh', 'Cửa mở cần xác thực khuôn mặt', 'CLOSE', 'bbc-door');
+INSERT INTO Device (id_device, name, description, status, status_default, feed_id) VALUES 
+('LED1', 'Đèn NEO', 'Đèn LED nhiều màu', '#000000', '#000000', 'bbc-neo'),
+('FAN1', 'Quạt mini', 'Quạt làm mát', '0', '60', 'bbc-fan'),
+('DOOR1', 'Cửa tự động', 'Cửa tự động mở cần xác thực khuôn mặt', 'C', 'A', 'bbc-door');
+
+
+INSERT INTO Device_Status (device_id, status_value, status_label) VALUES 
+('LED1', '#FF0000', 'RED'),
+('LED1', '#0000FF', 'BLUE'),
+('LED1', '#00FF00', 'GREEN'),
+('LED1', '#FFFF00', 'YELLOW'),
+('LED1', '#000000', 'OFF');
+
+-- Thêm trạng thái cho Quạt (FAN1)
+INSERT INTO Device_Status (device_id, status_value, status_label) VALUES 
+('FAN1', '0', 'OFF'),
+('FAN1', '30', 'LOW'),
+('FAN1', '60', 'NORMAL'),
+('FAN1', '100', 'HIGH');
+
+-- Thêm trạng thái cho Cửa (DOOR1)
+INSERT INTO Device_Status (device_id, status_value, status_label) VALUES 
+('DOOR1', 'A', 'OPEN'),
+('DOOR1', 'C', 'CLOSE');
 
 -- 4. Thêm Đối tượng quan trắc
-INSERT INTO Object_observe (id_object_observe, name, description, upper_limit, lower_limit, unit, feed_id) VALUES 
+INSERT INTO Sensor (id_sensor, name, description, upper_limit, lower_limit, unit, feed_id) VALUES 
 ('TEMP', 'Nhiệt độ', 'Đo nhiệt độ không khí', 35.0, 20.0, '°C', 'bbc-temp'),
 ('HUMI', 'Độ ẩm', 'Đo độ ẩm không khí', 70.0, 40.0, '%', 'bbc-humi'),
-('LUX', 'Ánh sáng', 'Đo cường độ ánh sáng', 500.0, 50, 'lux', 'bbc-lux');
+('LUX', 'Ánh sáng', 'Đo cường độ ánh sáng', 70.0, 40.0, 'lux', 'bbc-lux');
 
 -- 5. Giả lập Dữ liệu quan trắc gửi về
-INSERT INTO Object_data (value, unit, object_id) VALUES 
-(60.0, '%', 'HUMI'),
-(26.0, '°C', 'TEMP'),
-(100, 'lux', 'LUX');
+INSERT INTO Sensor_data (value, unit, sensor_id) VALUES 
+(0, '%', 'HUMI'),
+(0, '°C', 'TEMP'),
+(0, 'lux', 'LUX');
 
 -- 7. Thiết lập quan hệ N-N (Phân quyền quan sát và nhận tin)
-INSERT INTO Object_observe_log (user_id, object_id) VALUES (1, 'HUMI'), (1, 'TEMP'), (1, 'LIGHT');
-INSERT INTO Object_observe_log (user_id, object_id) VALUES (2, 'TEMP');
+INSERT INTO Sensor_observe_log (user_id, sensor_id) VALUES (1, 'HUMI'), (1, 'TEMP'), (1, 'LUX');
+INSERT INTO Sensor_observe_log (user_id, sensor_id) VALUES (2, 'TEMP');
