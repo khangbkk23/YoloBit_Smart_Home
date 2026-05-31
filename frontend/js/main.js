@@ -1,39 +1,27 @@
 // ── State ──────────────────────────────────────────────────────────────────
 const state = {
   page: 'home',
-  device: 'LED1',
+  device: null,
+  devicesMap: {}, // id_device -> device info
   trigger: 'Manual',
-  sensor: 'TE1',
+  sensor: 'TEMP',
   chart: null,
   sensorTimer: null,
   allNotifications: [],
   notifFilter: 'all',
-};
-
-const DEVICE_NAMES = {
-  'LED1': 'LED1 — Phòng khách',
-  'LED2': 'LED2 — Phòng ngủ',
+  deviceStatus: null,
 };
 
 const SENSOR_META = {
-  'TE1': { label: 'Lịch sử nhiệt độ', name: 'TE1 — Phòng khách', icon: '🌡️', color: '#fb923c', unit: '°C',  statClass: 'temp'  },
-  'TE2': { label: 'Lịch sử nhiệt độ', name: 'TE2 — Phòng ngủ',   icon: '🌡️', color: '#fb923c', unit: '°C',  statClass: 'temp'  },
-  'HU1': { label: 'Lịch sử độ ẩm',   name: 'HU1 — Phòng khách', icon: '💧', color: '#38bdf8', unit: '%',   statClass: 'humi'  },
-  'HU2': { label: 'Lịch sử độ ẩm',   name: 'HU2 — Phòng ngủ',   icon: '💧', color: '#38bdf8', unit: '%',   statClass: 'humi'  },
-  'LI1': { label: 'Lịch sử ánh sáng',name: 'LI1 — Phòng khách', icon: '☀️', color: '#facc15', unit: 'lux', statClass: 'light' },
-  'LI2': { label: 'Lịch sử ánh sáng',name: 'LI2 — Phòng ngủ',   icon: '☀️', color: '#facc15', unit: 'lux', statClass: 'light' },
-};
-
-const DATA_TYPE_OPTIONS = {
-  'temp':  [{ value: 'TE1', label: 'TE1 — Phòng khách' }, { value: 'TE2', label: 'TE2 — Phòng ngủ' }],
-  'humi':  [{ value: 'HU1', label: 'HU1 — Phòng khách' }, { value: 'HU2', label: 'HU2 — Phòng ngủ' }],
-  'light': [{ value: 'LI1', label: 'LI1 — Phòng khách' }, { value: 'LI2', label: 'LI2 — Phòng ngủ' }],
+  'TEMP': { label: 'Lịch sử nhiệt độ', name: 'Nhiệt độ', icon: '🌡️', color: '#fb923c', unit: '°C', statClass: 'temp' },
+  'HUMI': { label: 'Lịch sử độ ẩm', name: 'Độ ẩm', icon: '💧', color: '#38bdf8', unit: '%', statClass: 'humi' },
+  'LUX': { label: 'Lịch sử ánh sáng', name: 'Ánh sáng', icon: '☀️', color: '#facc15', unit: 'lux', statClass: 'light' },
 };
 
 const TRIGGER_HINTS = {
   'Manual': null,
-  'Voice': 'Gửi lệnh bằng giọng nói — chọn bật hoặc tắt bên dưới.',
-  'Face':  'Gửi lệnh bằng nhận diện khuôn mặt — chọn bật hoặc tắt bên dưới.',
+  'Voice': 'Gửi lệnh bằng giọng nói — chọn nút bên dưới.',
+  'Face': 'Gửi lệnh bằng nhận diện khuôn mặt — chọn nút bên dưới.',
 };
 
 // ── Auth ────────────────────────────────────────────────────────────────────
@@ -64,10 +52,10 @@ async function doLogin() {
 }
 
 async function doRegister() {
-  const name     = document.getElementById('reg-name').value.trim();
+  const name = document.getElementById('reg-name').value.trim();
   const username = document.getElementById('reg-username').value.trim();
   const password = document.getElementById('reg-password').value;
-  const errEl    = document.getElementById('reg-error');
+  const errEl = document.getElementById('reg-error');
   errEl.textContent = '';
   try {
     const r = await ApiService.register(name, username, password);
@@ -90,13 +78,18 @@ function doLogout() {
   document.getElementById('login-password').value = '';
 }
 
-function startApp(username) {
+async function startApp(username) {
   document.getElementById('auth-section').classList.add('hidden');
   document.getElementById('app-section').classList.remove('hidden');
   document.getElementById('nav-username').textContent = username;
   document.getElementById('mobile-username').textContent = username;
 
-  showPage('home');
+  await loadDeviceList();
+
+  // Khôi phục trang trước đó từ localStorage
+  const savedPage = localStorage.getItem('yolohome_last_page') || 'home';
+  showPage(savedPage);
+
   state.sensorTimer = setInterval(pollSensors, 5000);
 }
 
@@ -106,39 +99,61 @@ async function pollSensors() {
     const r = await ApiService.getSensors();
     if (r.status === 401) { doLogout(); return; }
     const d = r.data;
-    const temp = parseFloat(d['bbc-temp'] || 0).toFixed(1);
-    const humi = parseFloat(d['bbc-humi'] || 0).toFixed(1);
-    const led  = (d['bbc-led'] || 'OFF').trim().toUpperCase();
+    const tempVal = d['bbc-temp'];
+    const humiVal = d['bbc-humi'];
+    const temp = (tempVal !== undefined && tempVal !== null) ? parseFloat(tempVal).toFixed(1) : '--';
+    const humi = (humiVal !== undefined && humiVal !== null) ? parseFloat(humiVal).toFixed(1) : '--';
 
     setText('home-temp', temp);
     setText('home-humi', humi);
-    setLedBadge('home-led-badge', 'home-led', led);
+
+    // Default led for home screen if LED1 exists
+    const ledStatus = d['bbc-neo'] || d['bbc-led1'] || 'OFF';
+    setLedBadge('home-led-badge', 'home-led', ledStatus);
     setText('home-last-update', 'Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN'));
 
-    setText('data-temp', temp);
-    setText('data-humi', humi);
-    setText('data-light', '--');
-
-    if (state.page === 'devices') {
-      const status = led;
-      setLedBadge('device-status-badge', 'device-status-text',
-        state.device === 'LED1' ? status : null);
+    if (state.page === 'data') {
+      const devMap = { 'TEMP': 'bbc-temp', 'HUMI': 'bbc-humi', 'LUX': 'bbc-lux' };
+      const feedKey = devMap[state.sensor];
+      if (feedKey && d[feedKey] !== undefined && d[feedKey] !== null) {
+        const val = parseFloat(d[feedKey]).toFixed(1);
+        const unitEl = document.getElementById('data-stat-unit');
+        const unit = unitEl ? unitEl.textContent : '';
+        const valEl = document.getElementById('data-stat-value');
+        if (valEl) {
+          valEl.innerHTML = `${val} <span class="stat-unit" id="data-stat-unit">${unit}</span>`;
+        }
+      }
     }
-  } catch {}
+
+    if (state.page === 'devices' && state.device) {
+      const dev = state.devicesMap[state.device];
+      if (dev && d[dev.feed_id]) {
+        const newStatus = d[dev.feed_id];
+        if (state.deviceStatus !== newStatus.toUpperCase()) {
+          state.deviceStatus = newStatus.toUpperCase();
+          const label = getDeviceStatusLabel(dev, state.deviceStatus);
+          setLedBadge('device-status-badge', 'device-status-text', state.deviceStatus, label);
+          renderDeviceButtons(dev);
+        }
+      }
+    }
+  } catch { }
 }
 
 // ── Page switching ──────────────────────────────────────────────────────────
 function showPage(page) {
   state.page = page;
+  localStorage.setItem('yolohome_last_page', page);
   document.querySelectorAll('.page').forEach(el => el.classList.add('hidden'));
   document.querySelectorAll('.nav-btn').forEach(el => {
     el.classList.toggle('active', el.dataset.page === page);
   });
   document.getElementById('page-' + page).classList.remove('hidden');
 
-  if (page === 'home')          loadHome();
-  if (page === 'devices')       loadDevices();
-  if (page === 'data')          loadData();
+  if (page === 'home') loadHome();
+  if (page === 'devices') loadDevices();
+  if (page === 'data') loadData();
   if (page === 'notifications') loadNotifications();
 }
 
@@ -149,25 +164,178 @@ async function loadHome() {
     const r = await ApiService.getNotifications(5);
     if (!r.ok) return;
     renderNotifList('home-notif-list', r.data.data);
-  } catch {}
+  } catch { }
 }
 
 // ── Devices ─────────────────────────────────────────────────────────────────
-function onDeviceChange() {
+async function loadDeviceList() {
+  try {
+    const r = await ApiService.getDevices();
+    if (r.ok && r.data.devices) {
+      const select = document.getElementById('device-select');
+      select.innerHTML = '';
+      state.devicesMap = {};
+
+      r.data.devices.forEach((dev, index) => {
+        state.devicesMap[dev.id_device] = dev;
+        select.innerHTML += `<option value="${dev.id_device}">${dev.name} (${dev.id_device})</option>`;
+        if (index === 0 && !state.device) state.device = dev.id_device;
+      });
+
+      if (!state.devicesMap[state.device] && r.data.devices.length > 0) {
+        state.device = r.data.devices[0].id_device;
+      }
+      select.value = state.device;
+      onDeviceChange(false);
+    }
+  } catch { }
+}
+
+function onDeviceChange(reload = true) {
   state.device = document.getElementById('device-select').value;
-  setText('device-name-display', DEVICE_NAMES[state.device] || state.device);
-  loadDevices();
+  state.deviceStatus = null; // Reset để fetch mới
+  const dev = state.devicesMap[state.device];
+  if (!dev) return;
+
+  setText('device-name-display', dev.Name);
+  renderDeviceButtons(dev);
+  if (reload) loadDevices();
+}
+
+function getDeviceStatusLabel(dev, statusValue) {
+  if (!dev || !dev.statuses) return statusValue;
+  const s = dev.statuses.find(x => x.value.toUpperCase() === statusValue.toUpperCase());
+  return s ? s.label : statusValue;
+}
+
+function renderDeviceButtons(dev) {
+  const container = document.getElementById('control-buttons-container');
+  const triggerTabs = document.querySelector('.trigger-tabs');
+  const hintEl = document.getElementById('control-hint');
+  let html = '';
+  const status = (state.deviceStatus || 'OFF').toUpperCase();
+
+  // Reset trigger visibility first
+  triggerTabs.style.display = 'flex';
+  const faceTab = document.querySelector('.trigger-tab[data-trigger="Face"]');
+  const manualTab = document.querySelector('.trigger-tab[data-trigger="Manual"]');
+  faceTab.style.display = 'none'; // default hide face
+
+  if (dev.statuses && dev.statuses.length > 0) {
+    const isDoor = dev.statuses.some(s => s.value === 'A' || s.value === 'C' || s.value === 'OPEN' || s.value === 'CLOSE');
+    const isFan = dev.statuses.some(s => s.value === '30' || s.value === '60');
+    const isNeo = dev.statuses.some(s => s.value.startsWith('#') || s.value === 'RED' || s.value === 'GREEN');
+
+    if (isDoor) {
+      const isClosed = status === 'C' || status === 'CLOSE' || status === 'OFF';
+      const openVal = dev.statuses.some(s => s.value === 'A') ? 'A' : 'OPEN';
+      const closeVal = dev.statuses.some(s => s.value === 'C') ? 'C' : 'CLOSE';
+
+      html = `<button class="${isClosed ? 'btn-on' : 'btn-off'}" onclick="${isClosed ? 'openFaceScanModal()' : `controlDevice('${closeVal}', 'Manual')`}">
+        ${isClosed ? 'Mở cửa' : 'Đóng cửa'}
+      </button>`;
+      triggerTabs.style.display = 'none';
+      hintEl.classList.add('hidden');
+    } else {
+      // Logic Toggle + Filter chung cho tất cả thiết bị không phải Cửa
+      const offStatus = dev.statuses.find(s => ['OFF', '0', '#000000', 'BLACK'].includes(s.value.toUpperCase()));
+      const offVal = offStatus ? offStatus.value : 'OFF';
+      const isOff = status === offVal.toUpperCase() || status === 'OFF' || status === '0' || status === '#000000' || status === 'BLACK';
+
+      // Tìm giá trị Bật mặc định (ưu tiên status_default từ database/config, sau đó là Normal cho quạt, Red cho đèn, hoặc giá trị đầu tiên không phải OFF)
+      let onVal = 'ON';
+      const currentDefault = (dev.config && dev.config.status_default) || dev.status_default;
+      if (currentDefault && currentDefault !== offVal && !['OFF', 'CLOSE', '0', '#000000', 'BLACK'].includes(currentDefault.toUpperCase())) {
+        onVal = currentDefault;
+      } else if (isFan) {
+        onVal = '60';
+      } else if (isNeo) {
+        onVal = dev.statuses.some(s => s.value === '#FF0000') ? '#FF0000' : 'RED';
+      } else {
+        const firstOn = dev.statuses.find(s => s.value !== offVal);
+        if (firstOn) onVal = firstOn.value;
+      }
+
+      html = `<div style="display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%;">`;
+      html += `<button class="${isOff ? 'btn-on' : 'btn-off'}" onclick="controlDevice('${isOff ? onVal : offVal}')">
+        ${isOff ? 'Bật thiết bị' : 'Tắt thiết bị'}
+      </button>`;
+
+      // Chỉ hiện Filter nếu đang Bật và có nhiều hơn 1 trạng thái Bật
+      const onStatuses = dev.statuses.filter(s => s.value !== offVal);
+      if (!isOff && onStatuses.length > 1) {
+        html += `<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; background: #1e293b; padding: 0.5rem; border-radius: 8px; width: 100%;">`;
+        onStatuses.forEach(s => {
+          let activeStyle = '';
+          if (status === s.value.toUpperCase()) {
+            activeStyle = 'background: var(--blue); color: #fff; box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);';
+          } else {
+            activeStyle = 'background: #334155; color: #cbd5e1;';
+            // Màu sắc đặc trưng cho đèn NEO
+            // if (s.value === '#FF0000' || s.value === 'RED') activeStyle = 'background: #451a1e; color: var(--red);';
+            // if (s.value === '#00FF00' || s.value === 'GREEN') activeStyle = 'background: #163321; color: var(--green);';
+            // if (s.value === '#0000FF' || s.value === 'BLUE') activeStyle = 'background: #172a4d; color: var(--blue);';
+            // if (s.value === '#FFFF00' || s.value === 'YELLOW') activeStyle = 'background: #423616; color: var(--yellow);';
+          }
+          html += `<button style="padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; transition: all 0.2s; ${activeStyle}" onclick="controlDevice('${s.value}')">${s.label}</button>`;
+        });
+        html += `</div>`;
+      }
+      html += `</div>`;
+      if (state.trigger === 'Face') selectTrigger(manualTab);
+    }
+  } else {
+    if (dev.feed_id.includes('led')) {
+      html = `
+        <button class="btn-color red" onclick="controlDevice('RED')">Đỏ</button>
+        <button class="btn-color blue" onclick="controlDevice('BLUE')">Xanh D.</button>
+        <button class="btn-color green" onclick="controlDevice('GREEN')">Xanh L.</button>
+        <button class="btn-color yellow" onclick="controlDevice('YELLOW')">Vàng</button>
+        <button class="btn-off" onclick="controlDevice('OFF')">Tắt</button>
+      `;
+      if (state.trigger === 'Face') selectTrigger(manualTab);
+    } else if (dev.feed_id.includes('fan')) {
+      const isOff = status === 'OFF';
+      html = `<button class="${isOff ? 'btn-on' : 'btn-off'}" onclick="controlDevice('${isOff ? 'ON' : 'OFF'}')">
+        ${isOff ? 'Bật Quạt' : 'Tắt Quạt'}
+      </button>`;
+      if (state.trigger === 'Face') selectTrigger(manualTab);
+    } else if (dev.feed_id.includes('status') || dev.feed_id.includes('door')) {
+      const isClosed = status === 'CLOSE' || status === 'OFF';
+      html = `<button class="${isClosed ? 'btn-on' : 'btn-off'}" onclick="${isClosed ? 'openFaceScanModal()' : "controlDevice('CLOSE', 'Manual')"}">
+        ${isClosed ? 'Mở Cửa' : 'Đóng Cửa'}
+      </button>`;
+      triggerTabs.style.display = 'none';
+      hintEl.classList.add('hidden');
+    } else {
+      // Default fallback toggle
+      const isOff = status === 'OFF' || status === 'CLOSE';
+      html = `<button class="${isOff ? 'btn-on' : 'btn-off'}" onclick="controlDevice('${isOff ? 'ON' : 'OFF'}')">
+        ${isOff ? 'Bật' : 'Tắt'}
+      </button>`;
+      if (state.trigger === 'Face') selectTrigger(manualTab);
+    }
+  }
+
+  container.innerHTML = html;
 }
 
 async function loadDevices() {
+  if (!state.device) return;
   // Trạng thái hiện tại
   try {
     const r = await ApiService.getDeviceStatus(state.device);
     if (r.ok) {
-      const status = (r.data.status || 'OFF').toUpperCase();
-      setLedBadge('device-status-badge', 'device-status-text', status);
+      state.deviceStatus = (r.data.status || 'OFF').toUpperCase();
+      const dev = state.devicesMap[state.device];
+      const label = getDeviceStatusLabel(dev, state.deviceStatus);
+      setLedBadge('device-status-badge', 'device-status-text', state.deviceStatus, label);
+      if (dev) renderDeviceButtons(dev);
     }
-  } catch {}
+  } catch { }
+
+  // Load config
+  await loadDeviceConfig();
 
   // Lịch sử
   try {
@@ -184,7 +352,146 @@ async function loadDevices() {
         <td>${fmtDate(r.created_at)}</td>
       </tr>`).join('')}</tbody>
     </table>`;
-  } catch {}
+  } catch { }
+}
+
+function toggleAutoModeOptions() {
+  const mode = document.getElementById('config-mode').value;
+  const timeoutInput = document.getElementById('config-auto-timeout');
+  const statusSelect = document.getElementById('config-default-status');
+
+  if (mode === 'none') {
+    timeoutInput.value = 0;
+    timeoutInput.disabled = true;
+    timeoutInput.style.opacity = '0.5';
+  } else {
+    timeoutInput.disabled = false;
+    timeoutInput.style.opacity = '1';
+  }
+
+  const labelEl = document.getElementById('config-status-label');
+  if (mode === 'timer') {
+    labelEl.textContent = 'Trạng thái trở về (khi hết hẹn giờ)';
+  } else {
+    labelEl.textContent = 'Trạng thái mặc định khi bật';
+  }
+
+  // Lọc danh sách trạng thái
+  if (!state.device) return;
+  const dev = state.devicesMap[state.device];
+  if (!dev) return;
+
+  const currentVal = statusSelect.value;
+  statusSelect.innerHTML = '';
+
+  let statusesToShow = [];
+  if (dev.statuses && dev.statuses.length > 0) {
+    if (mode === 'none' || mode === 'auto') {
+      // Chỉ hiển thị trạng thái "BẬT" (không phải OFF/CLOSE)
+      statusesToShow = dev.statuses.filter(s => !['OFF', '0', 'CLOSE', 'C', '#000000', 'BLACK'].includes(s.value.toUpperCase()));
+    } else if (mode === 'timer') {
+      // Chế độ hẹn giờ (timer): Chỉ cho phép trạng thái "TẮT" (OFF/CLOSE) theo yêu cầu cuối cùng
+      statusesToShow = dev.statuses.filter(s => ['OFF', '0', 'CLOSE', 'C', '#000000', 'BLACK'].includes(s.value.toUpperCase()));
+    } else {
+      statusesToShow = dev.statuses;
+    }
+  }
+
+  if (statusesToShow.length === 0) {
+    if (mode === 'none' || mode === 'auto') {
+      statusesToShow = [{ value: 'ON', label: 'ON' }];
+    } else if (mode === 'timer') {
+      statusesToShow = [{ value: 'OFF', label: 'OFF' }];
+    } else {
+      statusesToShow = [{ value: 'ON', label: 'ON' }, { value: 'OFF', label: 'OFF' }];
+    }
+  }
+
+  statusesToShow.forEach(s => {
+    statusSelect.innerHTML += `<option value="${s.value}">${s.label}</option>`;
+  });
+
+  // Giữ lại giá trị đang chọn nếu nó vẫn tồn tại trong danh sách mới
+  const activeValue = (dev.config && mode === 'timer') ? dev.config.default_status : 
+                      (dev.config ? dev.config.status_default : currentVal);
+
+  if (statusesToShow.some(s => s.value === activeValue)) {
+    statusSelect.value = activeValue;
+  } else if (statusesToShow.length > 0) {
+    statusSelect.value = statusesToShow[0].value;
+  }
+}
+
+async function loadDeviceConfig() {
+  if (!state.device) return;
+  const dev = state.devicesMap[state.device];
+  if (!dev) return;
+
+  try {
+    const r = await ApiService.getDeviceConfig(state.device);
+    if (r.ok && r.data) {
+      dev.config = r.data; // Lưu config vào state
+      document.getElementById('config-mode').value = r.data.mode || 'none';
+      document.getElementById('config-auto-timeout').value = r.data.auto_timeout;
+      
+      toggleAutoModeOptions(); // Gọi hàm này để render lại danh sách trạng thái phù hợp với mode và chọn value đúng
+      
+      // Render lại button với config mới nhất để nút "Bật" ưu tiên status_default
+      renderDeviceButtons(dev);
+    }
+  } catch (e) {
+    console.error("Lỗi khi load cấu hình thiết bị", e);
+  }
+}
+
+async function saveDeviceConfig() {
+  const mode = document.getElementById('config-mode').value;
+  let timeoutVal = parseInt(document.getElementById('config-auto-timeout').value) || 0;
+  const selectedVal = document.getElementById('config-default-status').value;
+  const fb = document.getElementById('config-feedback');
+  fb.textContent = '';
+
+  if ((mode === 'timer' || mode === 'auto') && timeoutVal <= 0) {
+    fb.style.color = 'var(--red)';
+    fb.textContent = '✗ Thời gian chờ phải lớn hơn 0';
+    return;
+  }
+  if (mode === 'none') {
+    timeoutVal = 0;
+  }
+
+  const dev = state.devicesMap[state.device];
+  let default_status = dev && dev.config ? dev.config.default_status : 'OFF';
+  let status_default = dev && dev.config ? dev.config.status_default : 'ON';
+
+  if (mode === 'timer') {
+    default_status = selectedVal;
+  } else {
+    status_default = selectedVal;
+    default_status = selectedVal; // Sync cả 2 cho None/Auto
+  }
+
+  try {
+    const r = await ApiService.updateDeviceConfig(state.device, default_status, status_default, mode, timeoutVal);
+    if (r.ok) {
+      fb.style.color = 'var(--green)';
+      fb.textContent = '✓ Lưu cấu hình thành công';
+      if (dev && dev.config) {
+        dev.config.default_status = default_status;
+        dev.config.status_default = status_default;
+        dev.config.mode = mode;
+        dev.config.auto_timeout = timeoutVal;
+        renderDeviceButtons(dev); // Render lại để nút "Bật" nhận status_default mới
+      }
+    } else {
+      fb.style.color = 'var(--red)';
+      fb.textContent = `✗ ${r.data.detail || 'Lỗi lưu cấu hình'}`;
+    }
+  } catch {
+    fb.style.color = 'var(--red)';
+    fb.textContent = '✗ Lỗi kết nối';
+  }
+  setTimeout(() => fb.textContent = '', 3000);
 }
 
 function selectTrigger(btn) {
@@ -197,14 +504,34 @@ function selectTrigger(btn) {
   else { hintEl.classList.add('hidden'); }
 }
 
-async function controlDevice(value) {
+async function controlDevice(value, trigger = state.trigger) {
   const fb = document.getElementById('control-feedback');
   fb.textContent = '';
+
+  let finalValue = value;
+
+  // Logic Toggle: Nếu nhấn lại đúng trạng thái đang có -> Chuyển thành lệnh Tắt (OFF)
+  if (state.deviceStatus && state.deviceStatus.toUpperCase() === value.toUpperCase()) {
+    if (value.toUpperCase() !== 'OFF' && value.toUpperCase() !== 'CLOSE') {
+      finalValue = 'OFF';
+      fb.style.color = 'var(--orange)';
+      fb.textContent = `! Đang ${value}, chuyển sang Tắt...`;
+    } else {
+      // Nếu đang OFF mà nhấn OFF tiếp thì mới chặn
+      fb.style.color = 'var(--orange)';
+      fb.textContent = `! Thiết bị đã ở trạng thái ${value} rồi`;
+      setTimeout(() => { fb.textContent = ''; }, 3000);
+      return;
+    }
+  }
+
   try {
-    const r = await ApiService.sendLed(state.device, value, state.trigger);
+    const r = await ApiService.sendLed(state.device, finalValue, trigger);
     if (r.ok) {
       fb.style.color = '#4ade80';
       fb.textContent = `✓ ${r.data.value}`;
+      state.deviceStatus = finalValue; // Cập nhật state ngay lập tức
+      renderDeviceButtons(state.devicesMap[state.device]); // Cập nhật lại nút gạt
       setTimeout(() => loadDevices(), 600);
     } else {
       fb.style.color = '#f87171';
@@ -217,23 +544,202 @@ async function controlDevice(value) {
   setTimeout(() => { fb.textContent = ''; }, 3000);
 }
 
-// ── Data ────────────────────────────────────────────────────────────────────
-function onDataTypeChange() {
-  const type = document.getElementById('data-type-select').value;
-  const options = DATA_TYPE_OPTIONS[type] || [];
-  const sel = document.getElementById('data-sensor-select');
-  sel.innerHTML = options.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
-  state.sensor = options[0]?.value || 'TE1';
-  refreshDataPage();
+// ── Modals ──────────────────────────────────────────────────────────────────
+function openAddComponentModal() {
+  document.getElementById('comp-id').value = '';
+  document.getElementById('comp-name').value = '';
+  document.getElementById('comp-feed').value = '';
+  document.getElementById('comp-desc').value = '';
+  document.getElementById('comp-error').textContent = '';
+  document.getElementById('add-component-modal').classList.remove('hidden');
 }
 
-function onDataSensorChange() {
-  state.sensor = document.getElementById('data-sensor-select').value;
+function closeAddComponentModal() {
+  document.getElementById('add-component-modal').classList.add('hidden');
+}
+
+async function submitAddComponent() {
+  const id = document.getElementById('comp-id').value.trim();
+  const name = document.getElementById('comp-name').value.trim();
+  const feed = document.getElementById('comp-feed').value.trim();
+  const desc = document.getElementById('comp-desc').value.trim();
+  const errEl = document.getElementById('comp-error');
+
+  if (!id || !name || !feed) {
+    errEl.textContent = 'Vui lòng nhập đầy đủ thông tin';
+    return;
+  }
+
+  const type = document.getElementById('comp-type') ? document.getElementById('comp-type').value : 'DEFAULT';
+  let statuses = [];
+  if (type === 'LED_NEO') {
+    statuses = [
+      { value: '#FF0000', label: 'Đỏ' },
+      { value: '#0000FF', label: 'Xanh dương' },
+      { value: '#00FF00', label: 'Xanh lá' },
+      { value: '#FFFF00', label: 'Vàng' },
+      { value: '#000000', label: 'Đen (Tắt)' }
+    ];
+  } else if (type === 'FAN_MULTI') {
+    statuses = [
+      { value: '0', label: 'Tắt' },
+      { value: '30', label: 'Low' },
+      { value: '60', label: 'Normal' },
+      { value: '100', label: 'High' }
+    ];
+  } else if (type === 'DOOR') {
+    statuses = [
+      { value: 'A', label: 'Mở cửa' },
+      { value: 'C', label: 'Đóng cửa' }
+    ];
+  } else {
+    statuses = [
+      { value: 'ON', label: 'Bật' },
+      { value: 'OFF', label: 'Tắt' }
+    ];
+  }
+
+  errEl.style.color = '#94a3b8';
+  errEl.textContent = 'Đang kiểm tra Adafruit...';
+
+  try {
+    const r = await ApiService.addComponent(id, name, feed, desc, statuses);
+    if (r.ok) {
+      errEl.style.color = '#4ade80';
+      errEl.textContent = 'Thêm thành công!';
+      setTimeout(() => {
+        closeAddComponentModal();
+        loadDeviceList();
+      }, 1000);
+    } else {
+      errEl.style.color = '#f87171';
+      errEl.textContent = r.data.detail || 'Lỗi thêm thiết bị';
+    }
+  } catch {
+    errEl.style.color = '#f87171';
+    errEl.textContent = 'Lỗi kết nối server';
+  }
+}
+
+let faceScanTimeout = null;
+let webcamStream = null;
+
+async function openFaceScanModal() {
+  document.getElementById('scan-status').textContent = 'Đang khởi động Camera...';
+  document.getElementById('scan-line').classList.add('hidden');
+  document.getElementById('btn-start-scan').classList.remove('hidden');
+  document.getElementById('face-scan-modal').classList.remove('hidden');
+
+  try {
+    webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const video = document.getElementById('webcam-video');
+    video.srcObject = webcamStream;
+    document.getElementById('scan-status').textContent = 'Sẵn sàng quét khuôn mặt';
+  } catch (err) {
+    document.getElementById('scan-status').textContent = 'Không thể truy cập camera';
+    document.getElementById('btn-start-scan').classList.add('hidden');
+  }
+}
+
+function closeFaceScanModal() {
+  if (faceScanTimeout) clearTimeout(faceScanTimeout);
+  if (webcamStream) {
+    webcamStream.getTracks().forEach(track => track.stop());
+    webcamStream = null;
+  }
+  document.getElementById('face-scan-modal').classList.add('hidden');
+}
+
+let faceScanInterval = null;
+let scanAttempts = 0;
+const MAX_ATTEMPTS = 5;
+
+function startFaceScan() {
+  document.getElementById('btn-start-scan').classList.add('hidden');
+  document.getElementById('scan-line').classList.remove('hidden');
+  document.getElementById('scan-status').textContent = 'Đang nhận diện... (0/5)';
+  document.getElementById('scan-status').style.color = '#94a3b8';
+  scanAttempts = 0;
+
+  const video = document.getElementById('webcam-video');
+  const canvas = document.getElementById('webcam-canvas');
+  const ctx = canvas.getContext('2d');
+
+  if (faceScanInterval) clearInterval(faceScanInterval);
+
+  faceScanInterval = setInterval(() => {
+    if (scanAttempts >= MAX_ATTEMPTS) {
+      clearInterval(faceScanInterval);
+      document.getElementById('scan-status').style.color = '#f87171';
+      document.getElementById('scan-status').textContent = `✗ Không tìm thấy khuôn mặt sau ${MAX_ATTEMPTS} lần thử`;
+      document.getElementById('btn-start-scan').classList.remove('hidden');
+      document.getElementById('scan-line').classList.add('hidden');
+      return;
+    }
+
+    scanAttempts++;
+    document.getElementById('scan-status').textContent = `Đang nhận diện... (${scanAttempts}/${MAX_ATTEMPTS})`;
+
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(async (blob) => {
+      try {
+        const r = await ApiService.recognizeFace(blob);
+        // Backend mới trả về { status: "success", user: {...}, ai_data: {...} }
+        if (r.ok && r.data.status === "success") {
+          const user = r.data.user;
+          const ai = r.data.ai_data;
+
+          clearInterval(faceScanInterval); // Dừng quét khi thành công
+          document.getElementById('scan-status').style.color = '#4ade80';
+          document.getElementById('scan-status').textContent = `✓ Xác thực thành công: ${user.fullname} (${(ai.score * 100).toFixed(1)}%)`;
+
+          // Gửi lệnh Mở (A hoặc OPEN)
+          setTimeout(() => {
+            const dev = state.devicesMap[state.device];
+            const openVal = (dev && dev.statuses && dev.statuses.some(s => s.value === 'A')) ? 'A' : 'OPEN';
+            controlDevice(openVal, 'Face');
+            closeFaceScanModal();
+            document.getElementById('scan-status').style.color = '#94a3b8';
+          }, 1500);
+        } else {
+          // Trường hợp không khớp Database hoặc AI trả về Unknown
+          const ai = r.data ? r.data.ai_data : null;
+
+          if (ai) {
+            if (ai.name !== "Unknown") {
+              // Nhận diện ra tên nhưng không có trong DB
+              document.getElementById('scan-status').style.color = '#fb923c';
+              document.getElementById('scan-status').textContent = `Người lạ: ${ai.name} (${(ai.score * 100).toFixed(1)}%) - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
+            } else {
+              // AI trả về Unknown
+              document.getElementById('scan-status').style.color = '#f87171';
+              document.getElementById('scan-status').textContent = `Phát hiện người lạ (Unknown) - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
+            }
+          } else {
+            // Không tìm thấy khuôn mặt trong ảnh
+            document.getElementById('scan-status').style.color = '#94a3b8';
+            document.getElementById('scan-status').textContent = `Không tìm thấy khuôn mặt - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
+          }
+        }
+      } catch (err) {
+        console.error("Lỗi AI Service:", err);
+      }
+    }, 'image/jpeg');
+  }, 1500); // Thử lại mỗi 1.5 giây
+}
+
+// ── Data ────────────────────────────────────────────────────────────────────
+function onDataTypeChange() {
+  state.sensor = document.getElementById('data-type-select').value;
   refreshDataPage();
 }
 
 function refreshDataPage() {
   updateDataStatCard();
+  loadCurrentSensorValue();
   loadSensorChart();
   loadThreshold();
 }
@@ -243,15 +749,14 @@ function updateDataStatCard() {
   if (!meta) return;
   setText('data-stat-icon', meta.icon);
   setText('data-stat-name', meta.name);
-  setText('data-stat-label', meta.label.replace('Lịch sử ', '') + ' — ' + meta.name.split('—')[1].trim());
+  setText('data-stat-label', meta.name + " hiện tại");
   setText('data-stat-unit', meta.unit);
   const valEl = document.getElementById('data-stat-value');
   valEl.className = `stat-value ${meta.statClass}`;
 }
 
 async function loadData() {
-  onDataTypeChange(); // sync selects với state hiện tại
-  loadCurrentSensorValue();
+  onDataTypeChange();
 }
 
 async function loadCurrentSensorValue() {
@@ -265,7 +770,7 @@ async function loadCurrentSensorValue() {
       document.getElementById('data-stat-value').innerHTML =
         `${val} <span class="stat-unit" id="data-stat-unit">${unit}</span>`;
     }
-  } catch {}
+  } catch { }
 }
 
 async function loadThreshold() {
@@ -276,7 +781,7 @@ async function loadThreshold() {
       document.getElementById('threshold-upper').value = r.data.upper ?? '';
       document.getElementById('threshold-lower').value = r.data.lower ?? '';
     }
-  } catch {}
+  } catch { }
 }
 
 async function saveThreshold() {
@@ -321,7 +826,7 @@ async function loadSensorChart() {
 
     if (!state.chart) initChart(labels, values, meta);
     else updateChart(labels, values, meta);
-  } catch {}
+  } catch { }
 }
 
 function initChart(labels, values, meta) {
@@ -377,7 +882,7 @@ async function loadNotifications() {
     if (!r.ok) return;
     state.allNotifications = r.data.data || [];
     applyNotifFilter();
-  } catch {}
+  } catch { }
 }
 
 function filterNotifications(btn) {
@@ -403,8 +908,8 @@ function renderNotifList(elId, items) {
   }
   el.innerHTML = items.map(n => {
     const isWarn = n.type === 'warning';
-    const icon   = isWarn ? '⚠️' : '👤';
-    const meta   = isWarn
+    const icon = isWarn ? '⚠️' : '👤';
+    const meta = isWarn
       ? `${n.label || ''}`
       : `${n.controlled_by || n.username || ''} · ${n.label || ''}`;
     return `<div class="notif-item ${n.type}">
@@ -417,12 +922,17 @@ function renderNotifList(elId, items) {
   }).join('');
 }
 
-function setLedBadge(badgeId, textId, status) {
+function setLedBadge(badgeId, textId, status, label = null) {
   if (status === null) return;
-  const on = status === 'ON';
+  const displayLabel = label || status;
+  // Kiểm tra các giá trị được coi là Tắt (bao gồm cả giá trị phần cứng mới)
+  const isOff = ['OFF', '0', 'CLOSE', 'C', '#000000', 'BLACK'].includes(status.toUpperCase());
+
   const badge = document.getElementById(badgeId);
-  badge.className = 'badge ' + (on ? 'on' : 'off');
-  setText(textId, on ? 'Đang bật' : 'Đang tắt');
+  if (badge) {
+    badge.className = isOff ? 'badge off' : 'badge on';
+  }
+  setText(textId, `Trạng thái: ${displayLabel}`);
 }
 
 function setText(id, val) {

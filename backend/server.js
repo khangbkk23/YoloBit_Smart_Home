@@ -3,10 +3,13 @@ const cors = require('cors');
 require('dotenv').config();
 const path = require('path');
 
+// Controller
 const authRoutes = require('./src/routes/authRoutes');
 const deviceRoutes = require('./src/routes/deviceRoutes');
 const sensorRoutes = require('./src/routes/sensorRoutes');
 const notificationRoutes = require('./src/routes/notificationRoutes');
+
+// Service
 const { startPolling } = require('./src/services/adafruitService');
 
 const app = express();

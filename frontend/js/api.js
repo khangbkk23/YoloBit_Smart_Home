@@ -59,22 +59,60 @@ const ApiService = {
   getDeviceHistory: async (device_id, limit = 20) =>
     ApiService._get(`/history/device?thiet_bi_id=${device_id}&limit=${limit}`),
 
-  getSensorHistory: async (doi_tuong_id, limit = 30) =>
-    ApiService._get(`/history/sensor?doi_tuong_id=${doi_tuong_id}&limit=${limit}`),
+  getSensorHistory: async (sensor_id, limit = 30) =>
+    ApiService._get(`/history/sensor?sensor_id=${sensor_id}&limit=${limit}`),
 
   getNotifications: async (limit = 100) =>
     ApiService._get(`/notifications?limit=${limit}`),
 
-  getThreshold: async (doi_tuong_id) =>
-    ApiService._get(`/threshold?doi_tuong_id=${doi_tuong_id}`),
+  getThreshold: async (sensor_id) =>
+    ApiService._get(`/threshold?sensor_id=${sensor_id}`),
 
-  updateThreshold: async (doi_tuong_id, upper, lower) => {
+  updateThreshold: async (sensor_id, upper, lower) => {
     const res = await fetch(`${API_URL}/threshold`, {
       method: 'PUT',
       headers: ApiService._json(),
-      body: JSON.stringify({ doi_tuong_id, upper, lower })
+      body: JSON.stringify({ sensor_id, upper, lower })
     });
     const data = await res.json();
     return { status: res.status, ok: res.ok, data };
   },
+
+  getDevices: async () => ApiService._get('/devices'),
+
+  addComponent: async (device_id, name, feed_id, description, statuses) => {
+    const res = await fetch(`${API_URL}/device/component`, {
+      method: "POST",
+      headers: ApiService._json(),
+      body: JSON.stringify({ device_id, name, feed_id, description, statuses })
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  getDeviceConfig: async (device_id) =>
+    ApiService._get(`/device/config?device_id=${device_id}`),
+
+  updateDeviceConfig: async (device_id, default_status, status_default, mode, auto_timeout) => {
+    const res = await fetch(`${API_URL}/device/config`, {
+      method: "POST",
+      headers: ApiService._json(),
+      body: JSON.stringify({ device_id, default_status, status_default, mode, auto_timeout })
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  recognizeFace: async (blob) => {
+    const formData = new FormData();
+    formData.append("file", blob, "webcam.jpg");
+
+    // Gọi API authenticate ở Backend Node.js
+    const res = await fetch(`${API_URL}/authenticate`, {
+      method: "POST",
+      body: formData // Gửi lên Backend (port 5000), sau đó Backend sẽ forward sang AI Service
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  }
 };

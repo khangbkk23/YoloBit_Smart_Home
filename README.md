@@ -35,6 +35,10 @@ npm start
 ### 3. AI Service
 ```bash
 # Continue
+cd ai_service
+.\venv\Scripts\Activate.ps1
+# or source venv/Scripts/activate with Git Bash
+uvicorn main:app --reload --port 8000
 ```
 
 ### 4. Frontend

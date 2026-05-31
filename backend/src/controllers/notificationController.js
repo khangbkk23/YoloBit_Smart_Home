@@ -1,8 +1,6 @@
 const WarningModel = require('../models/WarningModel');
 const DeviceModel = require('../models/DeviceModel');
 
-const ALL_DEVICES = ['LED1', 'LED2'];
-
 exports.getNotifications = async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit) || 100, 500);
@@ -15,20 +13,15 @@ exports.getNotifications = async (req, res) => {
       created_at: w.created_at
     }));
 
-    const controlItems = [];
-    for (const device_id of ALL_DEVICES) {
-      try {
-        const rows = await DeviceModel.getHistory(device_id, limit);
-        rows.forEach(r => controlItems.push({
-          type: 'control',
-          content: r.content,
-          label: device_id,
-          username: r.username,
-          controlled_by: r.ten_nguoi_dung,
-          created_at: r.created_at
-        }));
-      } catch (_) {}
-    }
+    const controlRows = await DeviceModel.getAllHistory(limit);
+    const controlItems = controlRows.map(r => ({
+      type: 'control',
+      content: r.content,
+      label: r.device_id,
+      username: r.username,
+      controlled_by: r.fullname,
+      created_at: r.created_at
+    }));
 
     const all = [...warningItems, ...controlItems]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
