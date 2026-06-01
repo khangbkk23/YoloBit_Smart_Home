@@ -3,6 +3,7 @@ const API_URL = "http://localhost:5000/api";
 const ApiService = {
   getToken: () => localStorage.getItem("yolohome_token"),
   getUser: () => localStorage.getItem("yolohome_user"),
+  getUserFullName: async (username) => ApiService._get(`/user/fullname?username=${username}`),
   setAuth: (token, username) => {
     localStorage.setItem("yolohome_token", token);
     localStorage.setItem("yolohome_user", username);
@@ -44,11 +45,11 @@ const ApiService = {
 
   getSensors: async () => ApiService._get('/sensor'),
 
-  sendLed: async (device_id, value, trigger_by = "Manual") => {
+  sendLed: async (device_id, value, trigger_by = "Manual", username = "System") => {
     const res = await fetch(`${API_URL}/led`, {
       method: "POST",
       headers: ApiService._json(),
-      body: JSON.stringify({ device_id, value, trigger_by })
+      body: JSON.stringify({ device_id, value, trigger_by, username })
     });
     const data = await res.json();
     return { status: res.status, ok: res.ok, data };
@@ -103,14 +104,36 @@ const ApiService = {
     return { status: res.status, ok: res.ok, data };
   },
 
-  recognizeFace: async (blob) => {
+  recognizeFace: async (blob, username) => {
     const formData = new FormData();
     formData.append("file", blob, "webcam.jpg");
+    formData.append("username", username);
 
     // Gọi API authenticate ở Backend Node.js
     const res = await fetch(`${API_URL}/authenticate`, {
       method: "POST",
       body: formData // Gửi lên Backend (port 5000), sau đó Backend sẽ forward sang AI Service
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  registerFace: async (formData) => {
+    const res = await fetch(`${API_URL}/register-face`, {
+      method: "POST",
+      body: formData
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
+  faceLogin: async (blob) => {
+    const formData = new FormData();
+    formData.append("file", blob, "webcam.jpg");
+
+    const res = await fetch(`${API_URL}/face-login`, {
+      method: "POST",
+      body: formData
     });
     const data = await res.json();
     return { status: res.status, ok: res.ok, data };

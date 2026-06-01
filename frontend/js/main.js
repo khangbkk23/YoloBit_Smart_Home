@@ -412,8 +412,8 @@ function toggleAutoModeOptions() {
   });
 
   // Giữ lại giá trị đang chọn nếu nó vẫn tồn tại trong danh sách mới
-  const activeValue = (dev.config && mode === 'timer') ? dev.config.default_status : 
-                      (dev.config ? dev.config.status_default : currentVal);
+  const activeValue = (dev.config && mode === 'timer') ? dev.config.default_status :
+    (dev.config ? dev.config.status_default : currentVal);
 
   if (statusesToShow.some(s => s.value === activeValue)) {
     statusSelect.value = activeValue;
@@ -433,9 +433,9 @@ async function loadDeviceConfig() {
       dev.config = r.data; // Lưu config vào state
       document.getElementById('config-mode').value = r.data.mode || 'none';
       document.getElementById('config-auto-timeout').value = r.data.auto_timeout;
-      
+
       toggleAutoModeOptions(); // Gọi hàm này để render lại danh sách trạng thái phù hợp với mode và chọn value đúng
-      
+
       // Render lại button với config mới nhất để nút "Bật" ưu tiên status_default
       renderDeviceButtons(dev);
     }
@@ -526,7 +526,8 @@ async function controlDevice(value, trigger = state.trigger) {
   }
 
   try {
-    const r = await ApiService.sendLed(state.device, finalValue, trigger);
+    const username = ApiService.getUser();
+    const r = await ApiService.sendLed(state.device, finalValue, trigger, username);
     if (r.ok) {
       fb.style.color = '#4ade80';
       fb.textContent = `✓ ${r.data.value}`;
@@ -623,8 +624,12 @@ async function submitAddComponent() {
 
 let faceScanTimeout = null;
 let webcamStream = null;
+let isFaceLoginMode = false;
 
 async function openFaceScanModal() {
+  if (!isFaceLoginMode) {
+    document.getElementById('face-scan-title').textContent = 'Xác thực khuôn mặt';
+  }
   document.getElementById('scan-status').textContent = 'Đang khởi động Camera...';
   document.getElementById('scan-line').classList.add('hidden');
   document.getElementById('btn-start-scan').classList.remove('hidden');
@@ -647,7 +652,118 @@ function closeFaceScanModal() {
     webcamStream.getTracks().forEach(track => track.stop());
     webcamStream = null;
   }
+  isFaceLoginMode = false;
   document.getElementById('face-scan-modal').classList.add('hidden');
+}
+
+function toggleMirror(videoId) {
+  const video = document.getElementById(videoId);
+  if (video) video.classList.toggle('mirror');
+}
+
+function openFaceLoginModal() {
+  isFaceLoginMode = true;
+  document.getElementById('face-scan-title').textContent = 'Đăng nhập bằng khuôn mặt';
+  openFaceScanModal();
+}
+
+// ── Face Registration ──
+let registerStream = null;
+let registerBlobs = [];
+const REG_MAX_FRAMES = 5;
+
+async function openFaceRegisterModal() {
+  document.getElementById('reg-status').textContent = 'Đang khởi động Camera...';
+  document.getElementById('reg-status').style.color = '#94a3b8';
+  document.getElementById('reg-count').textContent = `0/${REG_MAX_FRAMES}`;
+  updateRegProgressBar(0);
+  document.getElementById('btn-start-register').classList.remove('hidden');
+  document.getElementById('face-register-modal').classList.remove('hidden');
+
+  try {
+    registerStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const video = document.getElementById('register-video');
+    video.srcObject = registerStream;
+    document.getElementById('reg-status').textContent = 'Sẵn sàng đăng ký khuôn mặt';
+  } catch (err) {
+    document.getElementById('reg-status').textContent = 'Không thể truy cập camera';
+    document.getElementById('btn-start-register').classList.add('hidden');
+  }
+}
+
+function closeFaceRegisterModal() {
+  if (registerStream) {
+    registerStream.getTracks().forEach(track => track.stop());
+    registerStream = null;
+  }
+  document.getElementById('face-register-modal').classList.add('hidden');
+}
+
+function updateRegProgressBar(percent) {
+  const circle = document.getElementById('reg-progress-bar');
+  if (!circle) return;
+  const radius = 45;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (percent / 100) * circumference;
+  circle.style.strokeDashoffset = offset;
+}
+
+async function startFaceRegister() {
+  const btn = document.getElementById('btn-start-register');
+  const statusEl = document.getElementById('reg-status');
+  btn.classList.add('hidden');
+  statusEl.textContent = 'Đang lấy mẫu khuôn mặt...';
+  statusEl.style.color = '#94a3b8';
+  registerBlobs = [];
+
+  const video = document.getElementById('register-video');
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+
+  try {
+    for (let i = 1; i <= REG_MAX_FRAMES; i++) {
+      document.getElementById('reg-count').textContent = `${i}/${REG_MAX_FRAMES}`;
+      updateRegProgressBar((i / REG_MAX_FRAMES) * 100);
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      registerBlobs.push(blob);
+
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }
+
+    statusEl.textContent = 'Đang xử lý dữ liệu...';
+    statusEl.style.color = '#3b82f6';
+
+    const formData = new FormData();
+    const username = ApiService.getUser();
+    if (!username) throw new Error("Chưa đăng nhập");
+
+    formData.append('full_name', username);
+    registerBlobs.forEach((blob, idx) => {
+      formData.append('files', blob, `face_${idx}.jpg`);
+    });
+
+    const r = await ApiService.registerFace(formData);
+    if (r.ok && r.data.status === 'success') {
+      statusEl.style.color = '#4ade80';
+      statusEl.textContent = '✓ Đăng ký thành công!';
+      setTimeout(() => {
+        closeFaceRegisterModal();
+      }, 2000);
+    } else {
+      statusEl.style.color = '#f87171';
+      statusEl.textContent = `✗ ${r.data.message || 'Lỗi đăng ký'}`;
+      btn.classList.remove('hidden');
+    }
+  } catch (err) {
+    statusEl.style.color = '#f87171';
+    statusEl.textContent = `✗ ${err.message || 'Lỗi kết nối server'}`;
+    btn.classList.remove('hidden');
+  }
 }
 
 let faceScanInterval = null;
@@ -686,27 +802,48 @@ function startFaceScan() {
 
     canvas.toBlob(async (blob) => {
       try {
-        const r = await ApiService.recognizeFace(blob);
-        // Backend mới trả về { status: "success", user: {...}, ai_data: {...} }
-        if (r.ok && r.data.status === "success") {
-          const user = r.data.user;
-          const ai = r.data.ai_data;
+        let r;
+        if (isFaceLoginMode) {
+          r = await ApiService.faceLogin(blob);
+          if (r.ok && r.data.status === "success") {
+            clearInterval(faceScanInterval);
+            document.getElementById('scan-status').style.color = '#4ade80';
+            document.getElementById('scan-status').textContent = `✓ Chào mừng trở lại, ${r.data.fullname}!`;
 
-          clearInterval(faceScanInterval); // Dừng quét khi thành công
-          document.getElementById('scan-status').style.color = '#4ade80';
-          document.getElementById('scan-status').textContent = `✓ Xác thực thành công: ${user.fullname} (${(ai.score * 100).toFixed(1)}%)`;
-
-          // Gửi lệnh Mở (A hoặc OPEN)
-          setTimeout(() => {
-            const dev = state.devicesMap[state.device];
-            const openVal = (dev && dev.statuses && dev.statuses.some(s => s.value === 'A')) ? 'A' : 'OPEN';
-            controlDevice(openVal, 'Face');
-            closeFaceScanModal();
-            document.getElementById('scan-status').style.color = '#94a3b8';
-          }, 1500);
+            ApiService.setAuth(r.data.token, r.data.username);
+            setTimeout(() => {
+              closeFaceScanModal();
+              startApp(); // Chuyển vào dashboard
+            }, 1500);
+            return;
+          }
         } else {
-          // Trường hợp không khớp Database hoặc AI trả về Unknown
-          const ai = r.data ? r.data.ai_data : null;
+          const username = ApiService.getUser();
+          r = await ApiService.recognizeFace(blob, username);
+          // Backend mới trả về { status: "success", user: {...}, ai_data: {...} }
+          if (r.ok && r.data.status === "success") {
+            const user = r.data.user;
+            const ai = r.data.ai_data;
+
+            clearInterval(faceScanInterval); // Dừng quét khi thành công
+            document.getElementById('scan-status').style.color = '#4ade80';
+            document.getElementById('scan-status').textContent = `✓ Xác thực thành công: ${user.fullname} (${(ai.score * 100).toFixed(1)}%)`;
+
+            // Gửi lệnh Mở (A hoặc OPEN)
+            setTimeout(() => {
+              const dev = state.devicesMap[state.device];
+              const openVal = (dev && dev.statuses && dev.statuses.some(s => s.value === 'A')) ? 'A' : 'OPEN';
+              controlDevice(openVal, 'Face');
+              closeFaceScanModal();
+              document.getElementById('scan-status').style.color = '#94a3b8';
+            }, 1500);
+            return;
+          }
+        }
+
+        // Nếu không thành công (fail), lấy dữ liệu AI (nếu có) từ phản hồi cuối cùng (r)
+        const resData = (typeof r !== 'undefined') ? r.data : null;
+        const ai = resData ? resData.ai_data : null;
 
           if (ai) {
             if (ai.name !== "Unknown") {
@@ -723,7 +860,6 @@ function startFaceScan() {
             document.getElementById('scan-status').style.color = '#94a3b8';
             document.getElementById('scan-status').textContent = `Không tìm thấy khuôn mặt - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
           }
-        }
       } catch (err) {
         console.error("Lỗi AI Service:", err);
       }

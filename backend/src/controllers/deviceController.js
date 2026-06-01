@@ -23,7 +23,7 @@ const deviceIntervals = {};
 
 exports.controlDevice = async (req, res) => {
   try {
-    const { device_id, value, trigger_by } = req.body;
+    const { device_id, value, trigger_by, username } = req.body;
     if (!device_id || value === undefined || !trigger_by) {
       return res.status(400).json({ detail: "Thiếu thông tin điều khiển (device_id, value, trigger_by)" });
     }

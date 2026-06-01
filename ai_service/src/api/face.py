@@ -1,4 +1,6 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import Form
+from typing import List
 from src.services.face_recognition import FaceRecognitionService
 
 router = APIRouter(prefix="/api/v1/face", tags=["Face Recognition"])
