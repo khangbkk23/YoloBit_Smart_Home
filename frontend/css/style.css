@@ -530,7 +530,6 @@ button:active {
 }
 
 @keyframes pulse {
-
   0%,
   100% {
     opacity: 1;
@@ -740,7 +739,6 @@ button:active {
   justify-content: space-between;
   gap: 10px;
   height: 38px;
-  /* Fixed height for consistency */
 }
 
 .config-row label {
@@ -771,10 +769,6 @@ button:active {
 
 .btn-save-config {
   margin-top: auto;
-}
-
-@media (max-width: 1000px) {
-  /* No change needed for 1000px since it's already 2 columns, but we can leave it or remove */
 }
 
 @media (max-width: 700px) {
@@ -1144,6 +1138,33 @@ button:active {
   background: rgba(56, 189, 248, 0.05);
 }
 
+.face-scan-container video.mirror {
+  transform: scaleX(-1);
+}
+
+.btn-flip {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  background: rgba(15, 17, 23, 0.6);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  transition: all 0.2s;
+}
+
+.btn-flip:hover {
+  background: var(--blue);
+  transform: rotate(180deg);
+}
+
 .scan-line {
   position: absolute;
   top: 0;
@@ -1250,32 +1271,29 @@ input:checked+.slider:before {
 
 .slider.round:before {
   border-radius: 50%;
-}/* ── Voice Modal (thêm vào cuối style.css) ─────────────────────────────── */
-
-.voice-mic-wrap {
-  position: relative;
-  width: 90px;
-  height: 90px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0.5rem auto;
 }
 
-.voice-mic-btn {
-  width: 72px;
-  height: 72px;
+/* ── Nav button alt & Voice mic ── */
+.nav-btn-alt {
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: #1e2d40;
-  border: 2px solid rgba(56, 189, 248, 0.35);
+  border: 1px solid var(--border);
+  background: var(--bg-card2);
+  color: var(--blue);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 1.8rem;
-  transition: background 0.2s, border-color 0.2s;
+  font-size: 0.9rem;
+  transition: all 0.2s;
   position: relative;
   z-index: 1;
+}
+
+.nav-btn-alt:hover {
+  background: var(--blue);
+  color: var(--bg);
 }
 
 .voice-mic-btn:hover {
@@ -1344,4 +1362,44 @@ input:checked+.slider:before {
   font-size: 0.82rem;
   padding: 4px 0;
   text-align: center;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+}
+
+/* ── Face register scan overlay ── */
+.scan-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 17, 23, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.scan-progress-circle {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scan-progress-circle svg {
+  transform: rotate(-90deg);
+}
+
+#reg-count {
+  position: absolute;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+#reg-progress-bar {
+  transition: stroke-dashoffset 0.3s ease-in-out;
 }

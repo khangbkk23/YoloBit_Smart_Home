@@ -32,3 +32,25 @@ exports.recognizeFace = async (fileBuffer, originalname) => {
     throw error;
   }
 };
+exports.registerFace = async (full_name, fileBuffers) => {
+  try {
+    const AI_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
+    const form = new FormData();
+    form.append('full_name', full_name);
+    
+    fileBuffers.forEach((buffer, index) => {
+      form.append('files', buffer, { filename: `face_${index}.jpg` });
+    });
+
+    console.log(`--- DEBUG: Registering face for ${full_name} (${AI_URL}/api/v1/face/register), Images: ${fileBuffers.length}`);
+    const response = await axios.post(`${AI_URL}/api/v1/face/register`, form, {
+      headers: {
+        ...form.getHeaders()
+      }
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Lỗi gửi ảnh đăng ký tới AI Service:", error.response?.data?.detail || error.message);
+    throw error;
+  }
+};

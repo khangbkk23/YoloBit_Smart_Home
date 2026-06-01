@@ -30,6 +30,9 @@
       </div>
       <div class="error-msg" id="login-error"></div>
       <button class="btn-primary" onclick="doLogin()">Đăng nhập</button>
+      <button class="btn-secondary" onclick="openFaceLoginModal()" style="width: 100%; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <span style="font-size: 1.2rem;">👤</span> Đăng nhập bằng khuôn mặt
+      </button>
     </div>
     <div id="register-form" class="hidden">
       <div class="form-group">
@@ -64,6 +67,7 @@
     </div>
     <div class="nav-user">
       <span id="nav-username"></span>
+      <button class="nav-btn-alt" onclick="openFaceRegisterModal()" title="Đăng ký khuôn mặt">👤+</button>
       <button class="btn-logout" onclick="doLogout()">Đăng xuất</button>
     </div>
   </nav>
@@ -90,8 +94,6 @@
           </div>
         </div>
       </div>
-
-      
 
       <div class="section-title">Thông báo gần đây</div>
       <div id="home-notif-list" class="notif-list"><div class="empty-state">Đang tải...</div></div>
@@ -294,14 +296,15 @@
 <div id="face-scan-modal" class="modal-overlay hidden">
   <div class="modal-card" style="text-align: center;">
     <div class="modal-header">
-      <h3>Xác thực khuôn mặt</h3>
+      <h3 id="face-scan-title">Xác thực khuôn mặt</h3>
       <button class="btn-close" onclick="closeFaceScanModal()">×</button>
     </div>
     <div class="modal-body">
       <div class="face-scan-container">
-        <video id="webcam-video" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
+        <video id="webcam-video" class="mirror" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
         <canvas id="webcam-canvas" class="hidden"></canvas>
         <div class="scan-line hidden" id="scan-line"></div>
+        <button class="btn-flip" onclick="toggleMirror('webcam-video')" title="Lật ảnh">🔄</button>
       </div>
       <p id="scan-status" style="margin-top: 1rem; color: #94a3b8;">Đang chờ quét...</p>
     </div>
@@ -328,6 +331,37 @@
       <p id="voice-modal-status" style="color: #94a3b8; font-size: 0.85rem;">Nhấn mic để bắt đầu nói</p>
       <p id="voice-modal-transcript" style="color: #e2e8f0; font-size: 0.95rem; font-weight: 600; font-style: italic; min-height: 1.4em;"></p>
       <div id="voice-modal-result" style="display:none; justify-content: center; width: 100%;"></div>
+    </div>
+    <div class="modal-footer" style="justify-content: center;">
+      <button class="btn-secondary" onclick="closeVoiceModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<div id="face-register-modal" class="modal-overlay hidden">
+  <div class="modal-card" style="text-align: center;">
+    <div class="modal-header">
+      <h3>Đăng ký khuôn mặt</h3>
+      <button class="btn-close" onclick="closeFaceRegisterModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="face-scan-container">
+        <video id="register-video" class="mirror" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px;"></video>
+        <div class="scan-overlay" id="register-overlay">
+          <div class="scan-progress-circle">
+            <svg width="100" height="100">
+              <circle cx="50" cy="50" r="45" fill="transparent" stroke="#1e293b" stroke-width="5"></circle>
+              <circle id="reg-progress-bar" cx="50" cy="50" r="45" fill="transparent" stroke="#3b82f6" stroke-width="5" stroke-dasharray="283" stroke-dashoffset="283"></circle>
+            </svg>
+            <div id="reg-count">0/5</div>
+          </div>
+        </div>
+        <button class="btn-flip" onclick="toggleMirror('register-video')" title="Lật ảnh">🔄</button>
+      </div>
+      <p id="reg-status" style="margin-top: 1rem; color: #94a3b8;">Giữ khuôn mặt trong khung hình</p>
+    </div>
+    <div class="modal-footer" style="justify-content: center;">
+      <button class="btn-primary" id="btn-start-register" onclick="startFaceRegister()">Bắt đầu đăng ký</button>
     </div>
   </div>
 </div>

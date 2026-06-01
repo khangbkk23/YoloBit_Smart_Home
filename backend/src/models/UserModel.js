@@ -14,3 +14,9 @@ exports.findByUsername = async (username) => {
   const [rows] = await db.query(sql, [username]);
   return rows[0];
 };
+
+exports.getUserFullName = async (username) => {
+  const sql = 'SELECT fullname FROM User WHERE username = ?';
+  const [rows] = await db.query(sql, [username]);
+  return rows[0];
+}
