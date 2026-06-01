@@ -1250,4 +1250,98 @@ input:checked+.slider:before {
 
 .slider.round:before {
   border-radius: 50%;
+}/* ── Voice Modal (thêm vào cuối style.css) ─────────────────────────────── */
+
+.voice-mic-wrap {
+  position: relative;
+  width: 90px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0.5rem auto;
+}
+
+.voice-mic-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #1e2d40;
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1.8rem;
+  transition: background 0.2s, border-color 0.2s;
+  position: relative;
+  z-index: 1;
+}
+
+.voice-mic-btn:hover {
+  background: #243550;
+  border-color: var(--blue);
+}
+
+.voice-mic-btn--active {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+  animation: voice-mic-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes voice-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+  50%       { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+}
+
+.voice-ring {
+  display: none;
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid rgba(239, 68, 68, 0.4);
+  animation: voice-ring-out 1.4s ease-out infinite;
+}
+
+.voice-ring1 { width: 80px; height: 80px; }
+.voice-ring2 { width: 96px; height: 96px; animation-delay: 0.4s; }
+
+.voice-mic-btn--active ~ .voice-ring,
+.voice-mic-wrap:has(.voice-mic-btn--active) .voice-ring {
+  display: block;
+}
+
+@keyframes voice-ring-out {
+  0%   { opacity: 0.7; transform: scale(0.88); }
+  100% { opacity: 0;   transform: scale(1); }
+}
+
+.voice-result--ok {
+  color: var(--green);
+  background: rgba(74, 222, 128, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.2);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  width: 100%;
+  text-align: center;
+}
+
+.voice-result--fail {
+  color: var(--red);
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  width: 100%;
+  text-align: center;
+}
+
+.voice-result--pending {
+  color: var(--text-2);
+  font-size: 0.82rem;
+  padding: 4px 0;
+  text-align: center;
 }

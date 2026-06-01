@@ -10,11 +10,10 @@ from pydub import AudioSegment
 from rapidfuzz import process, fuzz
 
 
-CURRENT_DIR  = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, "../../.."))
 
-SPEAKER_MODULE_DIR = os.path.join(PROJECT_ROOT, "speaker_recognition_module")
-MODEL_PATH         = os.getenv("SPEAKER_MODEL_PATH", os.path.join(SPEAKER_MODULE_DIR, "models/speaker_encoder.pt"))
+
+SPEAKER_MODULE_DIR = r"D:\252\DADN\YoloBit_Smart_Home\speech_recognition_module\checkpoint"
+MODEL_PATH         = os.getenv("SPEAKER_MODEL_PATH", os.path.join(SPEAKER_MODULE_DIR, "speaker_encoder.pt"))
 DB_PATH            = os.getenv("SPEAKER_DB_PATH",    os.path.join(SPEAKER_MODULE_DIR, "embeddings.json"))
 
 SAMPLE_RATE       = 16_000

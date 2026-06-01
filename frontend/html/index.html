@@ -311,6 +311,27 @@
   </div>
 </div>
 
+<div id="voice-modal" class="modal-overlay hidden">
+  <div class="modal-card" style="text-align: center;">
+    <div class="modal-header">
+      <h3>🎙️ Điều khiển bằng giọng nói</h3>
+      <button class="btn-close" onclick="closeVoiceModal()">×</button>
+    </div>
+    <div class="modal-body" style="align-items: center;">
+      <div class="voice-mic-wrap">
+        <div class="voice-ring voice-ring1"></div>
+        <div class="voice-ring voice-ring2"></div>
+        <button class="voice-mic-btn" id="voice-modal-mic-btn" onclick="toggleVoiceRecord()">
+          <span id="voice-modal-mic-icon">🎙️</span>
+        </button>
+      </div>
+      <p id="voice-modal-status" style="color: #94a3b8; font-size: 0.85rem;">Nhấn mic để bắt đầu nói</p>
+      <p id="voice-modal-transcript" style="color: #e2e8f0; font-size: 0.95rem; font-weight: 600; font-style: italic; min-height: 1.4em;"></p>
+      <div id="voice-modal-result" style="display:none; justify-content: center; width: 100%;"></div>
+    </div>
+  </div>
+</div>
+
 <script src="js/api.js"></script>
 <script src="js/main.js"></script>
 </body>

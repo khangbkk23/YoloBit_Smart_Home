@@ -502,6 +502,7 @@ function selectTrigger(btn) {
   const hintEl = document.getElementById('control-hint');
   if (hint) { hintEl.textContent = hint; hintEl.classList.remove('hidden'); }
   else { hintEl.classList.add('hidden'); }
+  if (state.trigger === 'Voice') openVoiceModal();
 }
 
 async function controlDevice(value, trigger = state.trigger) {
@@ -729,6 +730,156 @@ function startFaceScan() {
       }
     }, 'image/jpeg');
   }, 1500); // Thử lại mỗi 1.5 giây
+}
+
+// ── Voice Control ────────────────────────────────────────────────────────────
+let voiceMediaRecorder = null;
+let voiceAudioChunks = [];
+let voiceRecordTimeout = null;
+const VOICE_MAX_SECONDS = 6;
+
+function openVoiceModal() {
+  document.getElementById('voice-modal-status').textContent = 'Nhấn mic để bắt đầu nói';
+  document.getElementById('voice-modal-transcript').textContent = '';
+  document.getElementById('voice-modal-result').innerHTML = '';
+  document.getElementById('voice-modal-result').style.display = 'none';
+  setVoiceRecordingUI(false);
+  document.getElementById('voice-modal').classList.remove('hidden');
+}
+
+function closeVoiceModal() {
+  stopVoiceRecording();
+  document.getElementById('voice-modal').classList.add('hidden');
+}
+
+function setVoiceRecordingUI(on) {
+  const btn = document.getElementById('voice-modal-mic-btn');
+  const icon = document.getElementById('voice-modal-mic-icon');
+  if (!btn) return;
+  if (on) {
+    btn.classList.add('voice-mic-btn--active');
+    icon.textContent = '⏹';
+  } else {
+    btn.classList.remove('voice-mic-btn--active');
+    icon.textContent = '🎙️';
+  }
+}
+
+async function toggleVoiceRecord() {
+  if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording') {
+    stopVoiceRecording();
+    document.getElementById('voice-modal-status').textContent = 'Đang xử lý...';
+  } else {
+    await startVoiceRecording();
+  }
+}
+
+async function startVoiceRecording() {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    document.getElementById('voice-modal-status').textContent = 'Chưa cấp quyền microphone';
+    return;
+  }
+
+  voiceAudioChunks = [];
+  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    ? 'audio/webm;codecs=opus'
+    : 'audio/webm';
+
+  voiceMediaRecorder = new MediaRecorder(stream, { mimeType });
+  voiceMediaRecorder.ondataavailable = e => { if (e.data.size > 0) voiceAudioChunks.push(e.data); };
+  voiceMediaRecorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(voiceAudioChunks, { type: voiceMediaRecorder.mimeType });
+    sendVoiceToBackend(blob);
+  };
+
+  voiceMediaRecorder.start();
+  setVoiceRecordingUI(true);
+  document.getElementById('voice-modal-status').textContent = `Đang ghi âm... (tối đa ${VOICE_MAX_SECONDS}s)`;
+  document.getElementById('voice-modal-transcript').textContent = '';
+
+  voiceRecordTimeout = setTimeout(() => {
+    if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording') {
+      stopVoiceRecording();
+      document.getElementById('voice-modal-status').textContent = 'Đang xử lý...';
+    }
+  }, VOICE_MAX_SECONDS * 1000);
+}
+
+function stopVoiceRecording() {
+  clearTimeout(voiceRecordTimeout);
+  if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording') {
+    voiceMediaRecorder.stop();
+  }
+  setVoiceRecordingUI(false);
+}
+
+async function sendVoiceToBackend(blob) {
+  const statusEl = document.getElementById('voice-modal-status');
+  const transcriptEl = document.getElementById('voice-modal-transcript');
+  const resultEl = document.getElementById('voice-modal-result');
+
+  statusEl.textContent = 'Đang nhận dạng giọng nói...';
+  resultEl.innerHTML = '';
+  resultEl.style.display = 'none';
+
+  let res;
+  try {
+    res = await ApiService.recognizeVoice(blob);
+  } catch {
+    statusEl.textContent = 'Lỗi kết nối server';
+    resultEl.innerHTML = '<span class="voice-result--fail">✗ Không kết nối được server</span>';
+    resultEl.style.display = 'flex';
+    return;
+  }
+
+  if (!res.ok) {
+    statusEl.textContent = 'Nhận dạng thất bại';
+    resultEl.innerHTML = `<span class="voice-result--fail">✗ Server lỗi: ${res.data?.detail || res.status}</span>`;
+    resultEl.style.display = 'flex';
+    return;
+  }
+
+  const transcript = res.data.transcript || '';
+  const command = res.data.command || null;
+
+  transcriptEl.textContent = transcript ? `"${transcript}"` : '';
+
+  if (!command) {
+    statusEl.textContent = 'Câu lệnh không hợp lệ';
+    resultEl.innerHTML = '<span class="voice-result--fail">✗ Không nhận ra lệnh — thử lại</span>';
+    resultEl.style.display = 'flex';
+    return;
+  }
+
+  // Tìm label thân thiện từ statuses
+  let label = command;
+  const dev = state.devicesMap[state.device];
+  if (dev && dev.statuses) {
+    const s = dev.statuses.find(x => x.value.toUpperCase() === command.toUpperCase());
+    if (s) label = s.label;
+  }
+
+  statusEl.textContent = `Thực hiện: ${label}...`;
+  resultEl.innerHTML = `<span class="voice-result--pending">⏳ Đang gửi lệnh "${label}"...</span>`;
+  resultEl.style.display = 'flex';
+
+  await controlDevice(command, 'Voice');
+  await new Promise(r => setTimeout(r, 400));
+
+  const fbText = (document.getElementById('control-feedback') || {}).textContent || '';
+  if (fbText.startsWith('✗')) {
+    statusEl.textContent = 'Gửi lệnh thất bại';
+    resultEl.innerHTML = `<span class="voice-result--fail">✗ ${fbText.replace('✗ ', '')}</span>`;
+  } else {
+    statusEl.textContent = 'Lệnh đã được thực thi';
+    resultEl.innerHTML = `<span class="voice-result--ok">✓ Thành công: ${label}</span>`;
+    setTimeout(() => closeVoiceModal(), 2000);
+  }
+  resultEl.style.display = 'flex';
 }
 
 // ── Data ────────────────────────────────────────────────────────────────────

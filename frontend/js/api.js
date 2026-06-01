@@ -114,5 +114,19 @@ const ApiService = {
     });
     const data = await res.json();
     return { status: res.status, ok: res.ok, data };
+  },
+
+  recognizeVoice: async (blob) => {
+    const formData = new FormData();
+    formData.append("file", blob, "voice.webm");
+
+    // Gọi API nhận dạng giọng nói ở Backend Node.js (giống pattern recognizeFace)
+    const res = await fetch(`${API_URL}/voice`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${ApiService.getToken()}` },
+      body: formData
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
   }
 };
