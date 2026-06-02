@@ -23,12 +23,34 @@ VERIFY_THRESHOLD  = 0.15
 COMMAND_THRESHOLD = 70
 
 COMMAND_MAP: dict[str, str] = {
-    # Đèn
-    "bật đèn":             "TURN_ON_LIGHT",
-    "tắt đèn":             "TURN_OFF_LIGHT",
-    # Quạt
-    "bật quạt":            "TURN_ON_FAN",
-    "tắt quạt":            "TURN_OFF_FAN",
+    # ── Đèn bật/tắt ──────────────────────────────────────────
+    "bật đèn":          "TURN_ON_LIGHT",
+    "mở đèn":           "TURN_ON_LIGHT",
+    "tắt đèn":          "TURN_OFF_LIGHT",
+
+    # ── Đèn màu (nói tên màu tiếng Anh) ─────────────────────
+    "red":              "LIGHT_RED",
+    "blue":             "LIGHT_BLUE",
+    "green":            "LIGHT_GREEN",
+    "yellow":           "LIGHT_YELLOW",
+
+    # ── Quạt bật/tắt ─────────────────────────────────────────
+    "bật quạt":         "TURN_ON_FAN",
+    "mở quạt":          "TURN_ON_FAN",
+    "tắt quạt":         "TURN_OFF_FAN",
+
+    # ── Quạt tốc độ — chỉ nhận "thấp/cao", còn lại = normal ─
+    "quạt thấp":        "FAN_LOW",
+    "mức thấp":         "FAN_LOW",
+    "tốc độ thấp":      "FAN_LOW",
+    "quạt cao":         "FAN_HIGH",
+    "mức cao":          "FAN_HIGH",
+    "tốc độ cao":       "FAN_HIGH",
+
+    # ── Cửa ──────────────────────────────────────────────────
+    "mở cửa":           "OPEN_DOOR",
+    "đóng cửa":         "CLOSE_DOOR",
+    "khóa cửa":         "CLOSE_DOOR",
 }
 
 
@@ -100,7 +122,7 @@ class SpeakerRecognitionService:
             data,
             language="vi",
             fp16=False,
-            initial_prompt="Bật đèn, tắt đèn, mở cửa, khóa cửa, bật điều hòa, tắt điều hòa, bật quạt, tắt quạt.",
+            initial_prompt="Bật đèn, tắt đèn, red, blue, green, yellow, bật quạt, tắt quạt, mức thấp, mức cao, mở cửa, đóng cửa.",
             temperature=0.0,
             condition_on_previous_text=False,
         )
@@ -116,7 +138,17 @@ class SpeakerRecognitionService:
             res = process.extractOne(part, COMMAND_MAP.keys(), scorer=fuzz.token_sort_ratio)
             if res and res[1] >= COMMAND_THRESHOLD:
                 key, score, _ = res
-                return {"command": COMMAND_MAP[key], "matched": key, "score": float(score)}
+                command = COMMAND_MAP[key]
+                # Nếu là TURN_ON_FAN mà không có từ "thấp"/"cao" → mặc định FAN_NORMAL
+                if command == "TURN_ON_FAN":
+                    t = text.lower()
+                    if "thấp" in t or "low" in t or "chậm" in t:
+                        command = "FAN_LOW"
+                    elif "cao" in t or "high" in t or "nhanh" in t or "mạnh" in t:
+                        command = "FAN_HIGH"
+                    else:
+                        command = "FAN_NORMAL"
+                return {"command": command, "matched": key, "score": float(score)}
         return None
 
     # ── Public API ───────────────────────────────────────────

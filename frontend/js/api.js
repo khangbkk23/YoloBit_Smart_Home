@@ -141,6 +141,18 @@ const ApiService = {
     return { status: res.status, ok: res.ok, data };
   },
 
+  enrollVoice: async (blob) => {
+    const formData = new FormData();
+    formData.append("file", blob, "voice.webm");
+    const res = await fetch(`${API_URL}/voice/enroll`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${ApiService.getToken()}` },
+      body: formData
+    });
+    const data = await res.json();
+    return { status: res.status, ok: res.ok, data };
+  },
+
   faceLogin: async (blob) => {
     const formData = new FormData();
     formData.append("file", blob, "webcam.jpg");

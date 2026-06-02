@@ -181,6 +181,60 @@ exports.logout = (req, res) => {
   res.json({ message: "Đã đăng xuất" });
 };
 
+// ── Voice ─────────────────────────────────────────────────────────────────────
+
+/**
+ * POST /api/voice/enroll
+ * Đăng ký mẫu giọng nói cho user đang đăng nhập.
+ * speaker_id lấy từ JWT (req.user.username) — không nhận từ client.
+ * Yêu cầu: requireAuth middleware + upload.single('file')
+ */
+exports.enrollVoice = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ status: "error", message: "No audio file provided" });
+    }
+    const speaker_id = req.user.username; // Lấy từ JWT — bảo mật
+    const result = await aiService.enrollVoice(speaker_id, req.file.buffer, req.file.originalname || 'voice.webm');
+    return res.json({
+      status: "enrolled",
+      speaker_id,
+      message: result.message || `Đã ghi nhận mẫu giọng nói cho '${speaker_id}'`,
+    });
+  } catch (err) {
+    console.error("Lỗi đăng ký giọng nói:", err.message);
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+
+/**
+ * POST /api/voice
+ * Nhận lệnh bằng giọng nói (pipeline: xác thực người nói + nhận lệnh).
+ * Trả về: { authorized, speaker_id, command, matched_phrase }
+ * Yêu cầu: requireAuth middleware + upload.single('file')
+ */
+exports.recognizeVoice = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ status: "error", message: "No audio file provided" });
+    }
+    const result = await aiService.recognizeVoice(req.file.buffer, req.file.originalname || 'voice.webm');
+    // Chỉ trả về thông tin cần thiết cho UI — không expose score
+    return res.json({
+      authorized:     result.authorized,
+      speaker_id:     result.speaker_id    || null,
+      command:        result.command        || null,
+      matched_phrase: result.matched_phrase || null,
+    });
+  } catch (err) {
+    console.error("Lỗi nhận dạng giọng nói:", err.message);
+    if (err.response?.status === 422) {
+      return res.status(422).json({ status: "error", message: "Audio không hợp lệ hoặc quá ngắn" });
+    }
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+
 exports.getUserFullName = async (req, res) => {
   try {
     const { username } = req.query;

@@ -6,7 +6,7 @@ import uvicorn
 
 # from src.services.prediction import predict_logic
 
-from src.api import face
+from src.api import face,speech
 
 app = FastAPI(title="YoloHome AI Microservice")
 
@@ -23,7 +23,7 @@ class SensorDataPayload(BaseModel):
 
 # POST /api/v1/face/recognize
 app.include_router(face.router)
-
+app.include_router(speech.router)
 @app.get("/")
 def home():
     return {"message": "YoloHome AI Service is running flawlessly 🚀"}

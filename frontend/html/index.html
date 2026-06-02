@@ -68,6 +68,7 @@
     <div class="nav-user">
       <span id="nav-username"></span>
       <button class="nav-btn-alt" onclick="openFaceRegisterModal()" title="Đăng ký khuôn mặt">👤+</button>
+      <button class="nav-btn-alt" onclick="openVoiceRegisterModal()" title="Đăng ký giọng nói">🎙️+</button>
       <button class="btn-logout" onclick="doLogout()">Đăng xuất</button>
     </div>
   </nav>
@@ -314,23 +315,67 @@
   </div>
 </div>
 
+<!-- ── Voice Register Modal ── -->
+<div id="voice-register-modal" class="modal-overlay hidden">
+  <div class="modal-card" style="text-align: center;">
+    <div class="modal-header">
+      <h3>🎙️ Đăng ký giọng nói</h3>
+      <button class="btn-close" onclick="closeVoiceRegisterModal()">×</button>
+    </div>
+    <div class="modal-body" style="align-items: center; gap: 18px;">
+      <p style="color: var(--text-2); font-size: 0.85rem; line-height: 1.6;">
+        Hãy đọc to và rõ <strong style="color: var(--blue);">5 câu lệnh</strong> bên dưới.<br/>
+        Mỗi câu nhấn nút ghi âm, đọc xong thì nhấn dừng.
+      </p>
+
+      <div id="vreg-prompts" style="width:100%; display:flex; flex-direction:column; gap:8px;">
+        <!-- rendered by JS -->
+      </div>
+
+      <div class="voice-mic-wrap" style="position:relative; display:flex; align-items:center; justify-content:center; width:80px; height:80px;">
+        <div class="voice-ring voice-ring1"></div>
+        <div class="voice-ring voice-ring2"></div>
+        <button class="voice-mic-btn" id="vreg-mic-btn" onclick="toggleVoiceRegRecord()" style="width:56px;height:56px;border-radius:50%;border:2px solid var(--border);background:var(--bg-card2);color:var(--blue);font-size:1.5rem;display:flex;align-items:center;justify-content:center;">
+          <span id="vreg-mic-icon">🎙️</span>
+        </button>
+      </div>
+
+      <p id="vreg-status" style="color: var(--text-2); font-size: 0.85rem;">Nhấn mic để ghi câu 1</p>
+      <div id="vreg-progress" style="width:100%; background:var(--bg); border-radius:999px; height:6px; overflow:hidden;">
+        <div id="vreg-progress-bar" style="height:100%; width:0%; background: linear-gradient(90deg, var(--blue), var(--purple)); transition: width 0.4s;"></div>
+      </div>
+    </div>
+    <div class="modal-footer" style="justify-content:center;">
+      <button class="btn-secondary" onclick="closeVoiceRegisterModal()">Hủy</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Voice Control Modal ── -->
 <div id="voice-modal" class="modal-overlay hidden">
   <div class="modal-card" style="text-align: center;">
     <div class="modal-header">
       <h3>🎙️ Điều khiển bằng giọng nói</h3>
       <button class="btn-close" onclick="closeVoiceModal()">×</button>
     </div>
-    <div class="modal-body" style="align-items: center;">
-      <div class="voice-mic-wrap">
+    <div class="modal-body" style="align-items: center; gap: 16px;">
+      <p id="voice-ctrl-device-name" style="color: var(--blue); font-weight: 600; font-size: 0.9rem;"></p>
+
+      <div class="voice-mic-wrap" style="position:relative; display:flex; align-items:center; justify-content:center; width:80px; height:80px;">
         <div class="voice-ring voice-ring1"></div>
         <div class="voice-ring voice-ring2"></div>
-        <button class="voice-mic-btn" id="voice-modal-mic-btn" onclick="toggleVoiceRecord()">
+        <button class="voice-mic-btn" id="voice-modal-mic-btn" onclick="toggleVoiceRecord()" style="width:56px;height:56px;border-radius:50%;border:2px solid var(--border);background:var(--bg-card2);color:var(--blue);font-size:1.5rem;display:flex;align-items:center;justify-content:center;">
           <span id="voice-modal-mic-icon">🎙️</span>
         </button>
       </div>
-      <p id="voice-modal-status" style="color: #94a3b8; font-size: 0.85rem;">Nhấn mic để bắt đầu nói</p>
-      <p id="voice-modal-transcript" style="color: #e2e8f0; font-size: 0.95rem; font-weight: 600; font-style: italic; min-height: 1.4em;"></p>
-      <div id="voice-modal-result" style="display:none; justify-content: center; width: 100%;"></div>
+
+      <p id="voice-modal-status" style="color: var(--text-2); font-size: 0.85rem;">Nhấn mic rồi nói lệnh</p>
+
+      <!-- Kết quả trả về -->
+      <div id="voice-modal-result" style="display:none; flex-direction:column; align-items:center; gap:10px; width:100%;">
+        <div id="voice-result-status-box" style="width:100%; border-radius:10px; padding:12px 16px; font-size:0.9rem; font-weight:600;"></div>
+        <div id="voice-result-speaker-box" style="font-size:0.82rem; color: var(--text-2);"></div>
+      </div>
     </div>
     <div class="modal-footer" style="justify-content: center;">
       <button class="btn-secondary" onclick="closeVoiceModal()">Đóng</button>

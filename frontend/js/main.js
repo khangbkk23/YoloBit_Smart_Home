@@ -197,7 +197,7 @@ function onDeviceChange(reload = true) {
   const dev = state.devicesMap[state.device];
   if (!dev) return;
 
-  setText('device-name-display', dev.Name);
+  setText('device-name-display', dev.name);
   renderDeviceButtons(dev);
   if (reload) loadDevices();
 }
@@ -318,6 +318,8 @@ function renderDeviceButtons(dev) {
   }
 
   container.innerHTML = html;
+  // Nếu đang ở chế độ Voice thì override nút bằng nút mic
+  injectVoiceButtonIfNeeded();
 }
 
 async function loadDevices() {
@@ -502,6 +504,31 @@ function selectTrigger(btn) {
   const hintEl = document.getElementById('control-hint');
   if (hint) { hintEl.textContent = hint; hintEl.classList.remove('hidden'); }
   else { hintEl.classList.add('hidden'); }
+  // Re-render nút thiết bị để phản ánh trigger mới
+  const dev = state.devicesMap[state.device];
+  if (dev) renderDeviceButtons(dev);
+}
+
+// Thay container thành nút mic khi trigger = Voice
+function injectVoiceButtonIfNeeded() {
+  if (state.trigger !== 'Voice') return;
+  const container = document.getElementById('control-buttons-container');
+  if (!container) return;
+  container.innerHTML = `
+    <button
+      onclick="openVoiceModal()"
+      style="
+        display:flex; align-items:center; gap:10px;
+        padding:10px 24px;
+        background:linear-gradient(135deg,#1d4ed8,#7c3aed);
+        color:#fff; border:none; border-radius:10px;
+        font-size:0.9rem; font-weight:600; cursor:pointer;
+        transition:opacity 0.15s;
+      "
+      onmouseover="this.style.opacity='0.85'"
+      onmouseout="this.style.opacity='1'"
+    >🎙️ Nói lệnh điều khiển</button>
+  `;
 }
 
 async function controlDevice(value, trigger = state.trigger) {
@@ -813,7 +840,7 @@ function startFaceScan() {
             ApiService.setAuth(r.data.token, r.data.username);
             setTimeout(() => {
               closeFaceScanModal();
-              startApp(); // Chuyển vào dashboard
+              startApp(r.data.username); // Chuyển vào dashboard
             }, 1500);
             return;
           }
@@ -845,21 +872,21 @@ function startFaceScan() {
         const resData = (typeof r !== 'undefined') ? r.data : null;
         const ai = resData ? resData.ai_data : null;
 
-          if (ai) {
-            if (ai.name !== "Unknown") {
-              // Nhận diện ra tên nhưng không có trong DB
-              document.getElementById('scan-status').style.color = '#fb923c';
-              document.getElementById('scan-status').textContent = `Người lạ: ${ai.name} (${(ai.score * 100).toFixed(1)}%) - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
-            } else {
-              // AI trả về Unknown
-              document.getElementById('scan-status').style.color = '#f87171';
-              document.getElementById('scan-status').textContent = `Phát hiện người lạ (Unknown) - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
-            }
+        if (ai) {
+          if (ai.name !== "Unknown") {
+            // Nhận diện ra tên nhưng không có trong DB
+            document.getElementById('scan-status').style.color = '#fb923c';
+            document.getElementById('scan-status').textContent = `Người lạ: ${ai.name} (${(ai.score * 100).toFixed(1)}%) - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
           } else {
-            // Không tìm thấy khuôn mặt trong ảnh
-            document.getElementById('scan-status').style.color = '#94a3b8';
-            document.getElementById('scan-status').textContent = `Không tìm thấy khuôn mặt - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
+            // AI trả về Unknown
+            document.getElementById('scan-status').style.color = '#f87171';
+            document.getElementById('scan-status').textContent = `Phát hiện người lạ (Unknown) - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
           }
+        } else {
+          // Không tìm thấy khuôn mặt trong ảnh
+          document.getElementById('scan-status').style.color = '#94a3b8';
+          document.getElementById('scan-status').textContent = `Không tìm thấy khuôn mặt - Thử lại (${scanAttempts}/${MAX_ATTEMPTS})`;
+        }
       } catch (err) {
         console.error("Lỗi AI Service:", err);
       }
@@ -1084,4 +1111,354 @@ function fmtDate(dt) {
 function fmtTime(dt) {
   if (!dt) return '--';
   return new Date(dt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+// ── Voice Register ────────────────────────────────────────────────────────────
+
+const VREG_PROMPTS = [
+  'Bật đèn phòng khách',
+  'Tắt đèn phòng khách',
+  'Bật quạt',
+  'Tắt quạt',
+  'Mở cửa',
+];
+const VREG_TOTAL = VREG_PROMPTS.length;
+
+let vregIndex = 0;          // câu hiện tại (0-based)
+let vregRecorder = null;
+let vregChunks = [];
+let vregIsRecording = false;
+let vregStream = null;
+
+function openVoiceRegisterModal() {
+  vregIndex = 0;
+  vregIsRecording = false;
+  document.getElementById('voice-register-modal').classList.remove('hidden');
+  renderVregPrompts();
+  updateVregUI();
+}
+
+function closeVoiceRegisterModal() {
+  stopVregStream();
+  document.getElementById('voice-register-modal').classList.add('hidden');
+}
+
+function renderVregPrompts() {
+  const container = document.getElementById('vreg-prompts');
+  container.innerHTML = VREG_PROMPTS.map((p, i) => `
+    <div id="vreg-prompt-${i}" style="
+      display:flex; align-items:center; gap:10px;
+      padding:8px 12px; border-radius:8px;
+      background: var(--bg); border:1px solid var(--border);
+      color: var(--text-2); font-size:0.85rem;
+      transition: all 0.3s;
+    ">
+      <span id="vreg-check-${i}" style="font-size:1rem;">⬜</span>
+      <span>${i + 1}. "${p}"</span>
+    </div>
+  `).join('');
+}
+
+function updateVregUI() {
+  const statusEl = document.getElementById('vreg-status');
+  const micIcon = document.getElementById('vreg-mic-icon');
+  const progressBar = document.getElementById('vreg-progress-bar');
+  const micBtn = document.getElementById('vreg-mic-btn');
+
+  // Highlight câu hiện tại
+  VREG_PROMPTS.forEach((_, i) => {
+    const row = document.getElementById(`vreg-prompt-${i}`);
+    if (!row) return;
+    if (i < vregIndex) {
+      row.style.background = '#163321';
+      row.style.borderColor = 'var(--green)';
+      row.style.color = 'var(--green)';
+      document.getElementById(`vreg-check-${i}`).textContent = '✅';
+    } else if (i === vregIndex) {
+      row.style.background = '#172a4d';
+      row.style.borderColor = 'var(--blue)';
+      row.style.color = '#e2e8f0';
+    } else {
+      row.style.background = 'var(--bg)';
+      row.style.borderColor = 'var(--border)';
+      row.style.color = 'var(--text-2)';
+      document.getElementById(`vreg-check-${i}`).textContent = '⬜';
+    }
+  });
+
+  progressBar.style.width = `${(vregIndex / VREG_TOTAL) * 100}%`;
+
+  if (vregIndex >= VREG_TOTAL) {
+    statusEl.textContent = '✅ Đã đăng ký đủ mẫu giọng nói!';
+    statusEl.style.color = 'var(--green)';
+    micBtn.disabled = true;
+    micBtn.style.opacity = '0.4';
+    return;
+  }
+
+  if (vregIsRecording) {
+    micIcon.textContent = '⏹️';
+    statusEl.textContent = `🔴 Đang ghi... Đọc: "${VREG_PROMPTS[vregIndex]}"`;
+    statusEl.style.color = '#f87171';
+    micBtn.style.background = '#451a1e';
+    micBtn.style.borderColor = '#f87171';
+  } else {
+    micIcon.textContent = '🎙️';
+    statusEl.textContent = `Nhấn mic để ghi câu ${vregIndex + 1}`;
+    statusEl.style.color = 'var(--text-2)';
+    micBtn.style.background = 'var(--bg-card2)';
+    micBtn.style.borderColor = 'var(--border)';
+    micBtn.disabled = false;
+    micBtn.style.opacity = '1';
+  }
+}
+
+async function toggleVoiceRegRecord() {
+  if (vregIndex >= VREG_TOTAL) return;
+
+  if (!vregIsRecording) {
+    // Bắt đầu ghi
+    try {
+      vregStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      vregChunks = [];
+      vregRecorder = new MediaRecorder(vregStream);
+      vregRecorder.ondataavailable = e => { if (e.data.size > 0) vregChunks.push(e.data); };
+      vregRecorder.onstop = handleVregStop;
+      vregRecorder.start();
+      vregIsRecording = true;
+      updateVregUI();
+    } catch (err) {
+      document.getElementById('vreg-status').textContent = '✗ Không truy cập được microphone';
+      document.getElementById('vreg-status').style.color = '#f87171';
+    }
+  } else {
+    // Dừng ghi
+    vregIsRecording = false;
+    vregRecorder.stop();
+    updateVregUI();
+  }
+}
+
+async function handleVregStop() {
+  // Tạo blob TRƯỚC khi dừng stream
+  const blob = new Blob(vregChunks, { type: 'audio/webm' });
+  stopVregStream();
+
+  const statusEl = document.getElementById('vreg-status');
+  statusEl.textContent = 'Đang gửi lên server...';
+  statusEl.style.color = 'var(--blue)';
+
+  try {
+    const r = await ApiService.enrollVoice(blob);
+    if (r.ok) {
+      // Thành công — hiện tick, đợi 800ms rồi chuyển câu tiếp
+      document.getElementById(`vreg-check-${vregIndex}`).textContent = '✅';
+      statusEl.textContent = `✓ Câu ${vregIndex + 1} đã lưu!`;
+      statusEl.style.color = 'var(--green)';
+      await new Promise(r => setTimeout(r, 800));
+      vregIndex++;
+      updateVregUI();
+    } else {
+      statusEl.textContent = `✗ ${r.data.detail || 'Lỗi đăng ký, thử lại'}`;
+      statusEl.style.color = '#f87171';
+      updateVregUI();
+    }
+  } catch {
+    statusEl.textContent = '✗ Lỗi kết nối server';
+    statusEl.style.color = '#f87171';
+    updateVregUI();
+  }
+}
+
+function stopVregStream() {
+  if (vregStream) {
+    vregStream.getTracks().forEach(t => t.stop());
+    vregStream = null;
+  }
+}
+
+// ── Voice Control ─────────────────────────────────────────────────────────────
+
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceIsRecording = false;
+let voiceStream = null;
+
+function openVoiceModal() {
+  voiceIsRecording = false;
+  const dev = state.devicesMap[state.device];
+  const nameEl = document.getElementById('voice-ctrl-device-name');
+  if (nameEl && dev) nameEl.textContent = `Thiết bị: ${dev.name}`;
+
+  document.getElementById('voice-modal-mic-icon').textContent = '🎙️';
+  document.getElementById('voice-modal-status').textContent = 'Nhấn mic rồi nói lệnh';
+  document.getElementById('voice-modal-status').style.color = 'var(--text-2)';
+  document.getElementById('voice-modal-result').style.display = 'none';
+  document.getElementById('voice-modal').classList.remove('hidden');
+}
+
+function closeVoiceModal() {
+  stopVoiceStream();
+  document.getElementById('voice-modal').classList.add('hidden');
+}
+
+async function toggleVoiceRecord() {
+  if (!voiceIsRecording) {
+    // Bắt đầu ghi
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceChunks = [];
+      voiceRecorder = new MediaRecorder(voiceStream);
+      voiceRecorder.ondataavailable = e => { if (e.data.size > 0) voiceChunks.push(e.data); };
+      voiceRecorder.onstop = handleVoiceStop;
+      voiceRecorder.start();
+      voiceIsRecording = true;
+
+      document.getElementById('voice-modal-mic-icon').textContent = '⏹️';
+      document.getElementById('voice-modal-status').textContent = '🔴 Đang ghi... Nói lệnh của bạn';
+      document.getElementById('voice-modal-status').style.color = '#f87171';
+      document.getElementById('voice-modal-result').style.display = 'none';
+      document.getElementById('voice-modal-mic-btn').style.background = '#451a1e';
+    } catch (err) {
+      document.getElementById('voice-modal-status').textContent = '✗ Không truy cập được microphone';
+      document.getElementById('voice-modal-status').style.color = '#f87171';
+    }
+  } else {
+    // Dừng ghi
+    voiceIsRecording = false;
+    voiceRecorder.stop();
+    document.getElementById('voice-modal-mic-icon').textContent = '🎙️';
+    document.getElementById('voice-modal-status').textContent = 'Đang xử lý...';
+    document.getElementById('voice-modal-status').style.color = 'var(--blue)';
+    document.getElementById('voice-modal-mic-btn').style.background = 'var(--bg-card2)';
+  }
+}
+
+async function handleVoiceStop() {
+  stopVoiceStream();
+  const blob = new Blob(voiceChunks, { type: 'audio/webm' });
+  const statusEl = document.getElementById('voice-modal-status');
+  const resultEl = document.getElementById('voice-modal-result');
+  const statusBox = document.getElementById('voice-result-status-box');
+  const speakerBox = document.getElementById('voice-result-speaker-box');
+
+  try {
+    const r = await ApiService.recognizeVoice(blob);
+    resultEl.style.display = 'flex';
+
+    if (!r.ok) {
+      statusBox.style.background = '#451a1e';
+      statusBox.style.color = '#f87171';
+      statusBox.textContent = `✗ ${r.data.detail || 'Lỗi nhận dạng'}`;
+      speakerBox.textContent = '';
+      statusEl.textContent = 'Thử lại';
+      return;
+    }
+
+    const { authorized, speaker_id, command, matched_phrase } = r.data;
+
+    if (!authorized) {
+      statusBox.style.background = '#451a1e';
+      statusBox.style.color = '#f87171';
+      statusBox.textContent = '✗ Giọng nói không được xác thực';
+      speakerBox.textContent = 'Bạn chưa đăng ký giọng nói hoặc giọng không khớp';
+      statusEl.textContent = 'Thử lại';
+      return;
+    }
+
+    if (!command) {
+      statusBox.style.background = '#1e2d1a';
+      statusBox.style.color = '#facc15';
+      statusBox.textContent = `⚠️ Xác thực OK — Không nhận ra lệnh, hãy thử lại`;
+      speakerBox.textContent = `👤 Người nói: ${speaker_id}`;
+      statusEl.textContent = 'Thử lại';
+      return;
+    }
+
+    // Có lệnh hợp lệ → map command sang device value dựa theo thiết bị đang chọn
+    const dev = state.devicesMap[state.device];
+    const statuses = (dev && dev.statuses) ? dev.statuses : [];
+
+    const offStatus = statuses.find(s => ['OFF','0','C','CLOSE','#000000','BLACK'].includes(s.value.toUpperCase()));
+    const offVal = offStatus ? offStatus.value : 'OFF';
+    const onStatuses = statuses.filter(s => s.value !== offVal);
+    const defaultOnVal = (dev && dev.config && dev.config.status_default) || (onStatuses[0] ? onStatuses[0].value : 'ON');
+
+    const findStatus = (keywords) => {
+      for (const kw of keywords) {
+        const found = statuses.find(s =>
+          s.value.toUpperCase().includes(kw) || s.label.toUpperCase().includes(kw)
+        );
+        if (found) return found.value;
+      }
+      return null;
+    };
+
+    const COMMAND_TO_VALUE = {
+      'TURN_ON_LIGHT':  defaultOnVal,
+      'TURN_OFF_LIGHT': offVal,
+      'LIGHT_RED':      findStatus(['RED', 'ĐỎ', 'FF0000']) || 'RED',
+      'LIGHT_BLUE':     findStatus(['BLUE', 'XANH DƯƠNG', '0000FF']) || 'BLUE',
+      'LIGHT_GREEN':    findStatus(['GREEN', 'XANH LÁ', '00FF00']) || 'GREEN',
+      'LIGHT_YELLOW':   findStatus(['YELLOW', 'VÀNG', 'FFFF00']) || 'YELLOW',
+      'TURN_ON_FAN':    defaultOnVal,
+      'TURN_OFF_FAN':   offVal,
+      'FAN_LOW':        findStatus(['30', 'LOW', 'CHẬM']) || '30',
+      'FAN_NORMAL':     findStatus(['60', 'NORMAL', 'VỪA']) || '60',
+      'FAN_HIGH':       findStatus(['100', 'HIGH', 'NHANH']) || '100',
+      'OPEN_DOOR':      findStatus(['A', 'OPEN', 'MỞ']) || 'A',
+      'CLOSE_DOOR':     findStatus(['C', 'CLOSE', 'ĐÓNG']) || 'C',
+    };
+
+    const deviceValue = COMMAND_TO_VALUE[command];
+    statusBox.style.background = '#163321';
+    statusBox.style.color = 'var(--green)';
+    statusBox.textContent = `✓ ${voiceCommandLabel(command)}`;
+    speakerBox.textContent = `👤 Người nói: ${speaker_id}`;
+    statusEl.textContent = 'Đang thực thi...';
+
+    if (deviceValue) {
+      await controlDevice(deviceValue, 'Voice');
+      statusEl.textContent = '✓ Đã thực thi lệnh';
+      statusEl.style.color = 'var(--green)';
+      setTimeout(() => closeVoiceModal(), 2000);
+    } else {
+      statusEl.textContent = `Lệnh "${command}" chưa được ánh xạ tới thiết bị`;
+      statusEl.style.color = 'var(--orange)';
+    }
+  } catch {
+    statusBox.style.background = '#451a1e';
+    statusBox.style.color = '#f87171';
+    statusBox.textContent = '✗ Lỗi kết nối server';
+    speakerBox.textContent = '';
+    statusEl.textContent = 'Thử lại';
+    resultEl.style.display = 'flex';
+  }
+}
+
+function stopVoiceStream() {
+  if (voiceStream) {
+    voiceStream.getTracks().forEach(t => t.stop());
+    voiceStream = null;
+  }
+}
+
+// ── Voice command label helper ─────────────────────────────────────────────
+// Chuyển command code sang tên tiếng Việt thân thiện để hiển thị
+function voiceCommandLabel(command) {
+  const LABELS = {
+    'TURN_ON_LIGHT':  'Bật đèn',
+    'TURN_OFF_LIGHT': 'Tắt đèn',
+    'LIGHT_RED':      'Đèn màu đỏ',
+    'LIGHT_BLUE':     'Đèn màu xanh dương',
+    'LIGHT_GREEN':    'Đèn màu xanh lá',
+    'LIGHT_YELLOW':   'Đèn màu vàng',
+    'TURN_ON_FAN':    'Bật quạt',
+    'TURN_OFF_FAN':   'Tắt quạt',
+    'FAN_LOW':        'Quạt tốc độ thấp',
+    'FAN_NORMAL':     'Quạt tốc độ vừa',
+    'FAN_HIGH':       'Quạt tốc độ cao',
+    'OPEN_DOOR':      'Mở cửa',
+    'CLOSE_DOOR':     'Đóng cửa',
+  };
+  return LABELS[command] || command;
 }
