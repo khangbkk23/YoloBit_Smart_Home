@@ -37,7 +37,10 @@ exports.enrollVoice = async (speaker_id, fileBuffer, originalname) => {
   try {
     const AI_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
     const form = new FormData();
-    form.append('file', fileBuffer, { filename: originalname || 'voice.webm' });
+    form.append('file', fileBuffer, { 
+      filename: 'voice.webm',
+      contentType: 'audio/webm' 
+    });
 
     console.log(`--- DEBUG: Enrolling voice for '${speaker_id}' (${AI_URL}/api/v1/speaker/enroll), Buffer: ${fileBuffer.length} bytes`);
     const response = await axios.post(`${AI_URL}/api/v1/speaker/enroll?speaker_id=${encodeURIComponent(speaker_id)}`, form, {
@@ -55,7 +58,10 @@ exports.recognizeVoice = async (fileBuffer, originalname) => {
   try {
     const AI_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
     const form = new FormData();
-    form.append('file', fileBuffer, { filename: originalname || 'voice.webm' });
+    form.append('file', fileBuffer, { 
+      filename: 'voice.webm',
+      contentType: 'audio/webm' 
+    });
 
     console.log(`--- DEBUG: Voice pipeline (${AI_URL}/api/v1/speaker/pipeline), Buffer: ${fileBuffer.length} bytes`);
     const response = await axios.post(`${AI_URL}/api/v1/speaker/pipeline`, form, {
