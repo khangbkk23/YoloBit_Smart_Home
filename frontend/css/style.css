@@ -1403,3 +1403,49 @@ input:checked+.slider:before {
 #reg-progress-bar {
   transition: stroke-dashoffset 0.3s ease-in-out;
 }
+
+/* ── Floating Voice Button ── */
+.floating-mic-btn {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, #1d4ed8, #7c3aed);
+  color: #fff;
+  font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 20px rgba(124, 58, 237, 0.4), 0 0 0 0 rgba(124, 58, 237, 0.3);
+  cursor: pointer;
+  z-index: 300;
+  transition: transform 0.2s, box-shadow 0.2s;
+  animation: mic-glow 2.5s infinite;
+}
+
+.floating-mic-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 28px rgba(124, 58, 237, 0.55);
+}
+
+.floating-mic-btn:active {
+  transform: scale(0.95);
+}
+
+@keyframes mic-glow {
+  0%, 100% { box-shadow: 0 4px 20px rgba(124, 58, 237, 0.4), 0 0 0 0 rgba(124, 58, 237, 0.3); }
+  50% { box-shadow: 0 4px 20px rgba(124, 58, 237, 0.4), 0 0 0 10px rgba(124, 58, 237, 0); }
+}
+
+@media (max-width: 700px) {
+  .floating-mic-btn {
+    bottom: calc(var(--nav-bottom) + 16px);
+    right: 16px;
+    width: 50px;
+    height: 50px;
+    font-size: 1.3rem;
+  }
+}

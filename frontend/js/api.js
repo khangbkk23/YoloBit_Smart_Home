@@ -44,7 +44,7 @@ const ApiService = {
   },
 
   getSensors: async () => ApiService._get('/sensor'),
-
+  // Control device
   sendLed: async (device_id, value, trigger_by = "Manual", username = "System") => {
     const res = await fetch(`${API_URL}/led`, {
       method: "POST",
@@ -54,7 +54,7 @@ const ApiService = {
     const data = await res.json();
     return { status: res.status, ok: res.ok, data };
   },
-
+  // Get device status
   getDeviceStatus: async (device_id) => ApiService._get(`/device/status?device_id=${device_id}`),
 
   getDeviceHistory: async (device_id, limit = 20) =>

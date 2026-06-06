@@ -20,7 +20,7 @@ def _check_service():
 
 
 def _check_audio(file: UploadFile):
-    allowed = {"audio/wav", "audio/webm", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/x-wav"}
+    allowed = {"audio/wav", "audio/webm", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/x-wav", "video/webm"}
     if file.content_type not in allowed:
         raise HTTPException(status_code=400, detail=f"File phải là audio. Nhận được: {file.content_type}")
 

@@ -20,7 +20,6 @@ const SENSOR_META = {
 
 const TRIGGER_HINTS = {
   'Manual': null,
-  'Voice': 'Gửi lệnh bằng giọng nói — chọn nút bên dưới.',
   'Face': 'Gửi lệnh bằng nhận diện khuôn mặt — chọn nút bên dưới.',
 };
 
@@ -86,9 +85,8 @@ async function startApp(username) {
 
   await loadDeviceList();
 
-  // Khôi phục trang trước đó từ localStorage
-  const savedPage = localStorage.getItem('yolohome_last_page') || 'home';
-  showPage(savedPage);
+  // Luôn hiển thị trang chủ khi mở lại
+  showPage('home');
 
   state.sensorTimer = setInterval(pollSensors, 5000);
 }
@@ -144,7 +142,6 @@ async function pollSensors() {
 // ── Page switching ──────────────────────────────────────────────────────────
 function showPage(page) {
   state.page = page;
-  localStorage.setItem('yolohome_last_page', page);
   document.querySelectorAll('.page').forEach(el => el.classList.add('hidden'));
   document.querySelectorAll('.nav-btn').forEach(el => {
     el.classList.toggle('active', el.dataset.page === page);
@@ -256,7 +253,7 @@ function renderDeviceButtons(dev) {
         if (firstOn) onVal = firstOn.value;
       }
 
-      html = `<div style="display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%;">`;
+      // html = `<div style="display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%;">`;
       html += `<button class="${isOff ? 'btn-on' : 'btn-off'}" onclick="controlDevice('${isOff ? onVal : offVal}')">
         ${isOff ? 'Bật thiết bị' : 'Tắt thiết bị'}
       </button>`;
@@ -271,18 +268,15 @@ function renderDeviceButtons(dev) {
             activeStyle = 'background: var(--blue); color: #fff; box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);';
           } else {
             activeStyle = 'background: #334155; color: #cbd5e1;';
-            // Màu sắc đặc trưng cho đèn NEO
-            // if (s.value === '#FF0000' || s.value === 'RED') activeStyle = 'background: #451a1e; color: var(--red);';
-            // if (s.value === '#00FF00' || s.value === 'GREEN') activeStyle = 'background: #163321; color: var(--green);';
-            // if (s.value === '#0000FF' || s.value === 'BLUE') activeStyle = 'background: #172a4d; color: var(--blue);';
-            // if (s.value === '#FFFF00' || s.value === 'YELLOW') activeStyle = 'background: #423616; color: var(--yellow);';
           }
           html += `<button style="padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; transition: all 0.2s; ${activeStyle}" onclick="controlDevice('${s.value}')">${s.label}</button>`;
         });
         html += `</div>`;
       }
       html += `</div>`;
-      if (state.trigger === 'Face') selectTrigger(manualTab);
+      // Ẩn trigger tabs cho tất cả — đồng bộ với cửa
+      triggerTabs.style.display = 'none';
+      hintEl.classList.add('hidden');
     }
   } else {
     if (dev.feed_id.includes('led')) {
@@ -293,33 +287,30 @@ function renderDeviceButtons(dev) {
         <button class="btn-color yellow" onclick="controlDevice('YELLOW')">Vàng</button>
         <button class="btn-off" onclick="controlDevice('OFF')">Tắt</button>
       `;
-      if (state.trigger === 'Face') selectTrigger(manualTab);
     } else if (dev.feed_id.includes('fan')) {
       const isOff = status === 'OFF';
       html = `<button class="${isOff ? 'btn-on' : 'btn-off'}" onclick="controlDevice('${isOff ? 'ON' : 'OFF'}')">
         ${isOff ? 'Bật Quạt' : 'Tắt Quạt'}
       </button>`;
-      if (state.trigger === 'Face') selectTrigger(manualTab);
     } else if (dev.feed_id.includes('status') || dev.feed_id.includes('door')) {
       const isClosed = status === 'CLOSE' || status === 'OFF';
       html = `<button class="${isClosed ? 'btn-on' : 'btn-off'}" onclick="${isClosed ? 'openFaceScanModal()' : "controlDevice('CLOSE', 'Manual')"}">
         ${isClosed ? 'Mở Cửa' : 'Đóng Cửa'}
       </button>`;
-      triggerTabs.style.display = 'none';
-      hintEl.classList.add('hidden');
     } else {
       // Default fallback toggle
       const isOff = status === 'OFF' || status === 'CLOSE';
       html = `<button class="${isOff ? 'btn-on' : 'btn-off'}" onclick="controlDevice('${isOff ? 'ON' : 'OFF'}')">
         ${isOff ? 'Bật' : 'Tắt'}
       </button>`;
-      if (state.trigger === 'Face') selectTrigger(manualTab);
     }
+    // Ẩn trigger tabs cho tất cả fallback — đồng bộ với cửa
+    triggerTabs.style.display = 'none';
+    hintEl.classList.add('hidden');
   }
 
   container.innerHTML = html;
-  // Nếu đang ở chế độ Voice thì override nút bằng nút mic
-  injectVoiceButtonIfNeeded();
+
 }
 
 async function loadDevices() {
@@ -509,27 +500,7 @@ function selectTrigger(btn) {
   if (dev) renderDeviceButtons(dev);
 }
 
-// Thay container thành nút mic khi trigger = Voice
-function injectVoiceButtonIfNeeded() {
-  if (state.trigger !== 'Voice') return;
-  const container = document.getElementById('control-buttons-container');
-  if (!container) return;
-  container.innerHTML = `
-    <button
-      onclick="openVoiceModal()"
-      style="
-        display:flex; align-items:center; gap:10px;
-        padding:10px 24px;
-        background:linear-gradient(135deg,#1d4ed8,#7c3aed);
-        color:#fff; border:none; border-radius:10px;
-        font-size:0.9rem; font-weight:600; cursor:pointer;
-        transition:opacity 0.15s;
-      "
-      onmouseover="this.style.opacity='0.85'"
-      onmouseout="this.style.opacity='1'"
-    >🎙️ Nói lệnh điều khiển</button>
-  `;
-}
+
 
 async function controlDevice(value, trigger = state.trigger) {
   const fb = document.getElementById('control-feedback');
@@ -1285,9 +1256,6 @@ let voiceStream = null;
 
 function openVoiceModal() {
   voiceIsRecording = false;
-  const dev = state.devicesMap[state.device];
-  const nameEl = document.getElementById('voice-ctrl-device-name');
-  if (nameEl && dev) nameEl.textContent = `Thiết bị: ${dev.name}`;
 
   document.getElementById('voice-modal-mic-icon').textContent = '🎙️';
   document.getElementById('voice-modal-status').textContent = 'Nhấn mic rồi nói lệnh';
@@ -1354,7 +1322,7 @@ async function handleVoiceStop() {
       return;
     }
 
-    const { authorized, speaker_id, command, matched_phrase } = r.data;
+    const { authorized, command, matched_phrase } = r.data;
 
     if (!authorized) {
       statusBox.style.background = '#451a1e';
@@ -1369,55 +1337,42 @@ async function handleVoiceStop() {
       statusBox.style.background = '#1e2d1a';
       statusBox.style.color = '#facc15';
       statusBox.textContent = `⚠️ Xác thực OK — Không nhận ra lệnh, hãy thử lại`;
-      speakerBox.textContent = `👤 Người nói: ${speaker_id}`;
+      speakerBox.textContent = '';
       statusEl.textContent = 'Thử lại';
       return;
     }
 
-    // Có lệnh hợp lệ → map command sang device value dựa theo thiết bị đang chọn
-    const dev = state.devicesMap[state.device];
-    const statuses = (dev && dev.statuses) ? dev.statuses : [];
+    // Tìm thiết bị phù hợp tự động dựa trên lệnh
+    const dev = findDeviceByCommand(command);
+    if (!dev) {
+      statusBox.style.background = '#1e2d1a';
+      statusBox.style.color = '#facc15';
+      statusBox.textContent = `⚠️ Lệnh "${voiceCommandLabel(command)}" — không tìm thấy thiết bị phù hợp`;
+      speakerBox.textContent = '';
+      statusEl.textContent = 'Thử lại';
+      return;
+    }
 
-    const offStatus = statuses.find(s => ['OFF','0','C','CLOSE','#000000','BLACK'].includes(s.value.toUpperCase()));
-    const offVal = offStatus ? offStatus.value : 'OFF';
-    const onStatuses = statuses.filter(s => s.value !== offVal);
-    const defaultOnVal = (dev && dev.config && dev.config.status_default) || (onStatuses[0] ? onStatuses[0].value : 'ON');
-
-    const findStatus = (keywords) => {
-      for (const kw of keywords) {
-        const found = statuses.find(s =>
-          s.value.toUpperCase().includes(kw) || s.label.toUpperCase().includes(kw)
-        );
-        if (found) return found.value;
-      }
-      return null;
-    };
-
-    const COMMAND_TO_VALUE = {
-      'TURN_ON_LIGHT':  defaultOnVal,
-      'TURN_OFF_LIGHT': offVal,
-      'LIGHT_RED':      findStatus(['RED', 'ĐỎ', 'FF0000']) || 'RED',
-      'LIGHT_BLUE':     findStatus(['BLUE', 'XANH DƯƠNG', '0000FF']) || 'BLUE',
-      'LIGHT_GREEN':    findStatus(['GREEN', 'XANH LÁ', '00FF00']) || 'GREEN',
-      'LIGHT_YELLOW':   findStatus(['YELLOW', 'VÀNG', 'FFFF00']) || 'YELLOW',
-      'TURN_ON_FAN':    defaultOnVal,
-      'TURN_OFF_FAN':   offVal,
-      'FAN_LOW':        findStatus(['30', 'LOW', 'CHẬM']) || '30',
-      'FAN_NORMAL':     findStatus(['60', 'NORMAL', 'VỪA']) || '60',
-      'FAN_HIGH':       findStatus(['100', 'HIGH', 'NHANH']) || '100',
-      'OPEN_DOOR':      findStatus(['A', 'OPEN', 'MỞ']) || 'A',
-      'CLOSE_DOOR':     findStatus(['C', 'CLOSE', 'ĐÓNG']) || 'C',
-    };
-
-    const deviceValue = COMMAND_TO_VALUE[command];
+    // Map command sang giá trị điều khiển
+    const deviceValue = mapCommandToValue(command, dev);
     statusBox.style.background = '#163321';
     statusBox.style.color = 'var(--green)';
-    statusBox.textContent = `✓ ${voiceCommandLabel(command)}`;
-    speakerBox.textContent = `👤 Người nói: ${speaker_id}`;
+    statusBox.textContent = `✓ ${voiceCommandLabel(command)} — ${dev.name}`;
+    speakerBox.textContent = '';
     statusEl.textContent = 'Đang thực thi...';
 
-    if (deviceValue) {
-      await controlDevice(deviceValue, 'Voice');
+    // Nếu là lệnh mở cửa → yêu cầu xác thực khuôn mặt (đồng bộ với điều khiển thủ công)
+    if (command === 'OPEN_DOOR') {
+      statusEl.textContent = '✓ Xác thực giọng nói OK — Vui lòng xác thực khuôn mặt để mở cửa';
+      statusEl.style.color = 'var(--blue)';
+      // Lưu device cửa vào state để face scan biết điều khiển thiết bị nào
+      state.device = dev.id_device;
+      setTimeout(() => {
+        closeVoiceModal();
+        openFaceScanModal();
+      }, 1500);
+    } else if (deviceValue) {
+      await sendVoiceCommand(dev.id_device, deviceValue);
       statusEl.textContent = '✓ Đã thực thi lệnh';
       statusEl.style.color = 'var(--green)';
       setTimeout(() => closeVoiceModal(), 2000);
@@ -1425,10 +1380,11 @@ async function handleVoiceStop() {
       statusEl.textContent = `Lệnh "${command}" chưa được ánh xạ tới thiết bị`;
       statusEl.style.color = 'var(--orange)';
     }
-  } catch {
+  } catch (err) {
+    console.error('Voice control error:', err);
     statusBox.style.background = '#451a1e';
     statusBox.style.color = '#f87171';
-    statusBox.textContent = '✗ Lỗi kết nối server';
+    statusBox.textContent = `✗ ${err.message || 'Lỗi kết nối server'}`;
     speakerBox.textContent = '';
     statusEl.textContent = 'Thử lại';
     resultEl.style.display = 'flex';
@@ -1446,19 +1402,88 @@ function stopVoiceStream() {
 // Chuyển command code sang tên tiếng Việt thân thiện để hiển thị
 function voiceCommandLabel(command) {
   const LABELS = {
-    'TURN_ON_LIGHT':  'Bật đèn',
+    'TURN_ON_LIGHT': 'Bật đèn',
     'TURN_OFF_LIGHT': 'Tắt đèn',
-    'LIGHT_RED':      'Đèn màu đỏ',
-    'LIGHT_BLUE':     'Đèn màu xanh dương',
-    'LIGHT_GREEN':    'Đèn màu xanh lá',
-    'LIGHT_YELLOW':   'Đèn màu vàng',
-    'TURN_ON_FAN':    'Bật quạt',
-    'TURN_OFF_FAN':   'Tắt quạt',
-    'FAN_LOW':        'Quạt tốc độ thấp',
-    'FAN_NORMAL':     'Quạt tốc độ vừa',
-    'FAN_HIGH':       'Quạt tốc độ cao',
-    'OPEN_DOOR':      'Mở cửa',
-    'CLOSE_DOOR':     'Đóng cửa',
+    'LIGHT_RED': 'Đèn màu đỏ',
+    'LIGHT_BLUE': 'Đèn màu xanh dương',
+    'LIGHT_GREEN': 'Đèn màu xanh lá',
+    'LIGHT_YELLOW': 'Đèn màu vàng',
+    'TURN_ON_FAN': 'Bật quạt',
+    'TURN_OFF_FAN': 'Tắt quạt',
+    'FAN_LOW': 'Quạt tốc độ thấp',
+    'FAN_NORMAL': 'Quạt tốc độ vừa',
+    'FAN_HIGH': 'Quạt tốc độ cao',
+    'OPEN_DOOR': 'Mở cửa',
+    'CLOSE_DOOR': 'Đóng cửa',
   };
   return LABELS[command] || command;
+}
+
+// ── Voice: Tự tìm thiết bị phù hợp dựa trên lệnh ────────────────────────
+const COMMAND_TO_DEVICE_TYPE = {
+  'TURN_ON_LIGHT': 'led', 'TURN_OFF_LIGHT': 'led',
+  'LIGHT_RED': 'led', 'LIGHT_BLUE': 'led', 'LIGHT_GREEN': 'led', 'LIGHT_YELLOW': 'led',
+  'TURN_ON_FAN': 'fan', 'TURN_OFF_FAN': 'fan',
+  'FAN_LOW': 'fan', 'FAN_NORMAL': 'fan', 'FAN_HIGH': 'fan',
+  'OPEN_DOOR': 'door', 'CLOSE_DOOR': 'door',
+};
+
+function findDeviceByCommand(command) {
+  const type = COMMAND_TO_DEVICE_TYPE[command];
+  if (!type) return null;
+  return Object.values(state.devicesMap).find(dev => {
+    const feed = dev.feed_id.toLowerCase();
+    const id = dev.id_device.toLowerCase();
+    if (type === 'led') return feed.includes('led') || feed.includes('neo') || id.includes('led');
+    if (type === 'fan') return feed.includes('fan') || id.includes('fan');
+    if (type === 'door') return feed.includes('door') || feed.includes('status') || id.includes('door');
+    return false;
+  }) || null;
+}
+
+function mapCommandToValue(command, dev) {
+  const statuses = (dev && dev.statuses) ? dev.statuses : [];
+  const offStatus = statuses.find(s => ['OFF', '0', 'C', 'CLOSE', '#000000', 'BLACK'].includes(s.value.toUpperCase()));
+  const offVal = offStatus ? offStatus.value : 'OFF';
+  const onStatuses = statuses.filter(s => s.value !== offVal);
+  const defaultOnVal = (dev && dev.config && dev.config.status_default) || (onStatuses[0] ? onStatuses[0].value : 'ON');
+
+  const findStatus = (keywords) => {
+    for (const kw of keywords) {
+      const found = statuses.find(s =>
+        s.value.toUpperCase().includes(kw) || s.label.toUpperCase().includes(kw)
+      );
+      if (found) return found.value;
+    }
+    return null;
+  };
+
+  const map = {
+    'TURN_ON_LIGHT': defaultOnVal, 'TURN_OFF_LIGHT': offVal,
+    'LIGHT_RED': findStatus(['RED', 'ĐỎ', 'FF0000']) || 'RED',
+    'LIGHT_BLUE': findStatus(['BLUE', 'XANH DƯƠNG', '0000FF']) || 'BLUE',
+    'LIGHT_GREEN': findStatus(['GREEN', 'XANH LÁ', '00FF00']) || 'GREEN',
+    'LIGHT_YELLOW': findStatus(['YELLOW', 'VÀNG', 'FFFF00']) || 'YELLOW',
+    'TURN_ON_FAN': defaultOnVal, 'TURN_OFF_FAN': offVal,
+    'FAN_LOW': findStatus(['30', 'LOW', 'CHẬM']) || '30',
+    'FAN_NORMAL': findStatus(['60', 'NORMAL', 'VỪA']) || '60',
+    'FAN_HIGH': findStatus(['100', 'HIGH', 'NHANH']) || '100',
+    'OPEN_DOOR': findStatus(['A', 'OPEN', 'MỞ']) || 'A',
+    'CLOSE_DOOR': findStatus(['C', 'CLOSE', 'ĐÓNG']) || 'C',
+  };
+  return map[command] || null;
+}
+
+// Gửi lệnh Voice trực tiếp tới 1 device_id cụ thể (không phụ thuộc state.device)
+async function sendVoiceCommand(deviceId, value) {
+  const username = ApiService.getUser();
+  const r = await ApiService.sendLed(deviceId, value, 'Voice', username);
+  if (!r.ok) throw new Error(r.data.detail || 'Lỗi điều khiển');
+  // Nếu đang xem đúng thiết bị này thì cập nhật UI
+  if (state.device === deviceId) {
+    state.deviceStatus = value.toUpperCase();
+    const dev = state.devicesMap[state.device];
+    if (dev) renderDeviceButtons(dev);
+    setTimeout(() => loadDevices(), 600);
+  }
 }

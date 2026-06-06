@@ -3,16 +3,40 @@
 import os
 import io
 import json
+import glob
+import shutil
 import numpy as np
 import torch
 import librosa
 from pydub import AudioSegment
 from rapidfuzz import process, fuzz
 
+# Tự động tìm ffmpeg nếu chưa có trong PATH (Windows + WinGet)
+if shutil.which("ffmpeg") is None:
+    winget_pattern = os.path.join(
+        os.path.expanduser("~"),
+        "AppData", "Local", "Microsoft", "WinGet", "Packages",
+        "Gyan.FFmpeg*", "ffmpeg-*", "bin"
+    )
+    matches = glob.glob(winget_pattern)
+    if matches:
+        ffmpeg_bin = matches[0]
+        os.environ["PATH"] = ffmpeg_bin + os.pathsep + os.environ.get("PATH", "")
+        # Set trực tiếp cho pydub (không phụ thuộc PATH)
+        AudioSegment.converter = os.path.join(ffmpeg_bin, "ffmpeg.exe")
+        AudioSegment.ffprobe = os.path.join(ffmpeg_bin, "ffprobe.exe")
+        print(f"[ffmpeg] Auto-configured from: {ffmpeg_bin}")
+    else:
+        print("[ffmpeg] WARNING: ffmpeg not found! Audio conversion will fail.")
 
 
 
-SPEAKER_MODULE_DIR = r"D:\252\DADN\YoloBit_Smart_Home\speech_recognition_module\checkpoint"
+
+# Use relative path from ai_service directory
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..', '..'))
+SPEAKER_MODULE_DIR = os.path.join(PROJECT_ROOT, 'speech_recognition_module', 'checkpoint')
+
 MODEL_PATH         = os.getenv("SPEAKER_MODEL_PATH", os.path.join(SPEAKER_MODULE_DIR, "speaker_encoder.pt"))
 DB_PATH            = os.getenv("SPEAKER_DB_PATH",    os.path.join(SPEAKER_MODULE_DIR, "embeddings.json"))
 
@@ -60,14 +84,14 @@ class SpeakerRecognitionService:
         print(f"[speaker] Loading TorchScript from {MODEL_PATH}...")
         self._model = torch.jit.load(MODEL_PATH, map_location="cpu")
         self._model.eval()
-        print("[speaker] Loaded ✅")
+        print("[speaker] Loaded successfully.")
 
         # Load Whisper
         whisper_model_name = os.getenv("WHISPER_MODEL", "small")
         print(f"[whisper] Loading '{whisper_model_name}'...")
         import whisper
         self._whisper = whisper.load_model(whisper_model_name)
-        print("[whisper] Loaded ✅")
+        print("[whisper] Loaded successfully.")
 
         # Load embedding database
         self._db = self._load_db()

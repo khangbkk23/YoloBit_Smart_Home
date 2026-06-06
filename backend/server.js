@@ -9,13 +9,28 @@ const deviceRoutes = require('./src/routes/deviceRoutes');
 const sensorRoutes = require('./src/routes/sensorRoutes');
 const notificationRoutes = require('./src/routes/notificationRoutes');
 
-// Service
-const { startPolling } = require('./src/services/adafruitService');
+// External Service
+const { startPolling } = require('./src/services/external/adafruitService');
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+// Dùng origin chỉ định sẵn từ env cho chuẩn thôi
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',')
+  : ['http://localhost:5000', 'http://127.0.0.1:5000'];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('CORS: Origin không được phép'));
+    }
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  credentials: true
+}));
+app.use(express.json({ limit: '1mb' }));
 
 app.use('/api', authRoutes);
 app.use('/api', deviceRoutes);

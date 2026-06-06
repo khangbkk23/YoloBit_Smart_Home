@@ -136,7 +136,6 @@
             <div class="card-label">Điều khiển thiết bị</div>
             <div class="trigger-tabs">
               <button class="trigger-tab active" data-trigger="Manual" onclick="selectTrigger(this)">Thủ công</button>
-              <button class="trigger-tab" data-trigger="Voice" onclick="selectTrigger(this)">Giọng nói</button>
               <button class="trigger-tab" data-trigger="Face" onclick="selectTrigger(this)">Khuôn mặt</button>
             </div>
             <div id="control-hint" class="control-hint hidden"></div>
@@ -252,6 +251,9 @@
 
 </div>
 
+<!-- Floating Voice Button -->
+<button id="global-voice-btn" class="floating-mic-btn" onclick="openVoiceModal()" title="Điều khiển bằng giọng nói">🎙️</button>
+
 <!-- ── Modals ── -->
 <div id="add-component-modal" class="modal-overlay hidden">
   <div class="modal-card">
@@ -359,7 +361,6 @@
       <button class="btn-close" onclick="closeVoiceModal()">×</button>
     </div>
     <div class="modal-body" style="align-items: center; gap: 16px;">
-      <p id="voice-ctrl-device-name" style="color: var(--blue); font-weight: 600; font-size: 0.9rem;"></p>
 
       <div class="voice-mic-wrap" style="position:relative; display:flex; align-items:center; justify-content:center; width:80px; height:80px;">
         <div class="voice-ring voice-ring1"></div>

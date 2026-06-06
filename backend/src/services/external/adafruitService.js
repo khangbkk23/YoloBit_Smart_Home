@@ -1,6 +1,6 @@
 const axios = require('axios');
 const mqtt = require('mqtt');
-const SensorModel = require('../models/SensorModel');
+const SensorModel = require('../../models/SensorModel');
 
 let lastValues = {};
 let timerId = null;
@@ -112,3 +112,18 @@ exports.stopPolling = () => {
 };
 
 exports.reloadThresholds = loadSensors;
+
+exports.sendDataToFeed = async (feed_id, value) => {
+    const aioKey = process.env.AIO_KEY;
+    const username = process.env.AIO_USERNAME;
+    if (!aioKey || !username) {
+        throw new Error("Thiếu cấu hình Adafruit API Key hoặc Username");
+    }
+
+    const AIO_BASE = `https://io.adafruit.com/api/v2/${username}/feeds`;
+    
+    return await axios.post(`${AIO_BASE}/${feed_id}/data`, { value }, {
+        headers: { "X-AIO-Key": aioKey, "Content-Type": "application/json" },
+        timeout: 10000 // Timeout 10s cho thao tác điều khiển
+    });
+};
