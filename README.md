@@ -60,7 +60,7 @@ YoloHome/
 
 - **Frontend:** HTML, CSS, JavaScript.
 - **Backend:** Node.js, Express, MySQL2.
-- **AI Service:** Python, FastAPI, OpenCV, Scikit-learn, SpeechRecognition.
+- **AI Service:** Python, FastAPI, PyTorch (FaceNet), OpenCV, OpenAI Whisper, Librosa.
 - **Database:** MySQL.
 - **IoT Platform:** Adafruit IO.
 
