@@ -26,7 +26,7 @@ app.include_router(face.router)
 app.include_router(speech.router)
 @app.get("/")
 def home():
-    return {"message": "YoloHome AI Service is running flawlessly 🚀"}
+    return {"message": "YoloHome AI Service is running flawlessly"}
 
 # @app.post("/predict")
 # def predict_route(payload: SensorDataPayload):

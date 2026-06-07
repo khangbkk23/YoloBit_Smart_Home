@@ -90,6 +90,20 @@ class DeviceService {
 
         if (mode === 'timer') {
           if (valUpper !== defStatus) {
+            // "Khi mở cửa với cấu hình hẹn giờ, hãy gửi thời gian lên Adafruit với feed là bbc-count"
+            // Nhận diện thiết bị cửa:
+            const isDoor = (device.statuses && device.statuses.some(s => ['A', 'C', 'OPEN', 'CLOSE'].includes(s.value.toUpperCase())))
+              || device.feed_id.toLowerCase().includes('door')
+              || device.id_device.toLowerCase().includes('door');
+
+            if (isDoor) {
+              try {
+                await adafruitService.sendDataToFeed('bbc-count', config.auto_timeout * 1000);
+              } catch (err) {
+                console.error('Lỗi gửi thời gian lên bbc-count:', err.message);
+              }
+            }
+
             deviceTimers[device_id] = setTimeout(async () => {
               try {
                 await adafruitService.sendDataToFeed(aio_feed, defStatus);
@@ -132,6 +146,88 @@ class DeviceService {
       console.error("Lỗi đọc cấu hình Auto Mode: ", cfgErr.message);
     }
   }
+
+  // Lấy trạng thái thiết bị
+  async getStatus(device_id) {
+    if (!device_id) throw { statusCode: 400, message: "Thiếu device_id" };
+    const status = await DeviceModel.getStatus(device_id);
+    if (status === null) throw { statusCode: 404, message: "Không tìm thấy thiết bị" };
+    return { device_id, status };
+  }
+
+  // Lấy lịch sử điều khiển của 1 thiết bị
+  async getHistory(device_id, rawLimit) {
+    if (!device_id) throw { statusCode: 400, message: "Thiếu thiet_bi_id" };
+    const limit = Math.min(parseInt(rawLimit) || 100, 500);
+    const rows = await DeviceModel.getHistory(device_id, limit);
+    return {
+      thiet_bi_id: device_id,
+      count: rows.length,
+      data: rows.map(r => ({
+        value: r.content,
+        controlled_by: r.ten_nguoi_dung,
+        username: r.username,
+        created_at: r.created_at
+      }))
+    };
+  }
+
+  // Lấy danh sách thiết bị
+  async getDevices() {
+    const devices = await DeviceModel.getAllDevices();
+    return { devices };
+  }
+
+  // Thêm linh kiện / thiết bị
+  async addComponent(body) {
+    const { device_id, name, feed_id, description, statuses } = body;
+    if (!device_id || !name || !feed_id) {
+      throw { statusCode: 400, message: "Thiếu thông tin bắt buộc (device_id, name, feed_id)" };
+    }
+    await DeviceModel.addDevice(device_id, name, feed_id, description);
+    if (statuses && statuses.length > 0) {
+      await DeviceModel.addDeviceStatuses(device_id, statuses);
+    }
+    return { success: true, message: "Thêm linh kiện thành công" };
+  }
+
+  // Lấy cấu hình thiết bị (chế độ tự động, hẹn giờ)
+  async getDeviceConfig(device_id) {
+    if (!device_id) throw { statusCode: 400, message: "Thiếu device_id" };
+    const config = await DeviceModel.getConfig(device_id);
+    const status_default = await DeviceModel.getDeviceDefaultStatus(device_id);
+    return {
+      device_id,
+      mode: config ? config.mode : 'none',
+      auto_timeout: config ? config.auto_timeout : 0,
+      default_status: config ? config.default_status : 'OFF',
+      status_default: status_default || 'ON'
+    };
+  }
+
+  // Cập nhật cấu hình thiết bị
+  async updateDeviceConfig(body) {
+    const { device_id, default_status, status_default, mode, auto_timeout } = body;
+    if (!device_id) throw { statusCode: 400, message: "Thiếu device_id" };
+
+    // Nếu có truyền config liên quan đến Auto mode
+    if (default_status !== undefined || mode !== undefined || auto_timeout !== undefined) {
+      const currentConfig = await DeviceModel.getConfig(device_id);
+      const def_status = default_status !== undefined ? default_status : (currentConfig ? currentConfig.default_status : 'OFF');
+      const md = mode !== undefined ? mode : (currentConfig ? currentConfig.mode : 'none');
+      const timeout = auto_timeout !== undefined ? parseInt(auto_timeout) : (currentConfig ? currentConfig.auto_timeout : 0);
+      await DeviceModel.updateConfig(device_id, def_status, md, timeout);
+    }
+
+    // Nếu có truyền config về default value (của device)
+    if (status_default !== undefined) {
+      await DeviceModel.updateDeviceDefaultStatus(device_id, status_default);
+    }
+
+    return { success: true, message: "Cập nhật cấu hình thành công" };
+  }
+
+  // --- END BỔ SUNG CÁC HÀM CÒN THIẾU --- //
 }
 
 module.exports = new DeviceService();

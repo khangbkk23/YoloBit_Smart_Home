@@ -3,6 +3,7 @@ SET NAMES utf8mb4;
 SET CHARACTER SET utf8mb4;
 -- 1. Thêm dữ liệu vào Feed (Luồng dữ liệu)
 INSERT INTO Feed (id_feed, name) VALUES 
+('bbc-count', 'Thời gian đóng cửa'),
 ('bbc-temp', 'Nhiệt độ'), 
 ('bbc-humi', 'Độ ẩm'), 
 ('bbc-lux', 'Ánh sáng'),
